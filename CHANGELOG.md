@@ -3,6 +3,22 @@
 Public Alpha notes for Glaze Ceremony: Promised Land. This file belongs to the
 public GitHub repository overlay; it is not shipped inside the player ZIP.
 
+## alpha-0.1.3b
+
+### Added
+
+- Deadwood of Stillrite, Snapped Twig, Escaped Process, and The Witness.
+- Formal runtime no longer depends on `--luadebug` stdlib (`debug` / `io` / `os` / `package`).
+
+### Fixed
+
+- Attack fire context and character attack rounds no longer crash when Lua Debug is off.
+- Probe/file export paths soft-fail without `--luadebug` instead of breaking gameplay.
+
+### Changed
+
+- Unfinished Minimal Mushroom is XML-hidden and removed from item pools until it is ready.
+
 ## alpha-0.1.3a
 
 ### Added

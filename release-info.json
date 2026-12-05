@@ -1,12 +1,12 @@
 {
   "schemaVersion": 2,
   "name": "Glaze Ceremony: Promised Land",
-  "projectVersion": "alpha-0.1.3a",
+  "projectVersion": "alpha-0.1.3b",
   "releaseChannel": "alpha",
   "storyScope": "prologue",
   "prerelease": true,
   "buildMode": "local",
-  "sourceCommit": "9afd57b",
+  "sourceCommit": "60342ae",
   "fileCount": 3929,
-  "generatedAt": "2026-12-05T17:43:19Z"
+  "generatedAt": "2026-12-05T17:52:54Z"
 }
