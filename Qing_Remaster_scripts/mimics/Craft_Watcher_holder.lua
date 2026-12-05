@@ -25,9 +25,15 @@ if not MEUS_NIL_VARIANT or MEUS_NIL_VARIANT < 0 then
 	MEUS_NIL_VARIANT = 2338
 end
 
+local watcher_mod
+function item.bind_watcher_module(mod)
+	if type(mod) == "table" then
+		watcher_mod = mod
+	end
+	return watcher_mod
+end
 local function W()
-	return package.loaded["Qing_Remaster_scripts.items.Item_The_Watcher"]
-		or require("Qing_Remaster_scripts.items.Item_The_Watcher")
+	return watcher_mod
 end
 
 local function BP()

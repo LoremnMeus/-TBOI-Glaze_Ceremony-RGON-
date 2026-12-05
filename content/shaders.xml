@@ -595,4 +595,83 @@
             }
         ]]></fragment>
     </shader>
+	<!-- Minimal Mushroom：以任意 UV 中心收缩/拉近；越界用暗色雾填充（禁止边缘拉伸） -->
+	<shader name="Qing_Minimal_Zoom">
+        <parameters>
+			<param name="P1" type="vec4"/>
+			<param name="P2" type="vec4"/>
+        </parameters>
+        <vertex><![CDATA[
+            attribute vec3 Position;
+            attribute vec4 Color;
+            attribute vec2 TexCoord;
+            attribute vec4 P1;
+            attribute vec4 P2;
+            varying vec4 Pi1;
+            varying vec4 Pi2;
+            varying vec4 Color0;
+            varying mediump vec2 TexCoord0;
+            uniform mat4 Transform;
+            void main(void) {
+                Color0 = Color;
+                TexCoord0 = TexCoord;
+                Pi1 = P1;
+                Pi2 = P2;
+                gl_Position = Transform * vec4(Position.xyz, 1.0);
+            }
+        ]]></vertex>
+        <fragment><![CDATA[
+            varying vec4 Pi1;
+            varying vec4 Pi2;
+            varying lowp vec4 Color0;
+            varying mediump vec2 TexCoord0;
+            uniform sampler2D Texture0;
+            void main(void) {
+				// P1: zoom, maxU, maxV, enabled
+				// P2: centerU, centerV, fogFill, pxUV
+				float enabled = Pi1.w;
+				if(enabled < 0.5){
+					gl_FragColor = Color0 * texture2D(Texture0, TexCoord0);
+				}else{
+					float zoom = max(Pi1.x, 0.05);
+					vec2 maxUV = vec2(max(Pi1.y, 0.01), max(Pi1.z, 0.01));
+					vec2 center = Pi2.xy;
+					vec2 sourceUV = center + (TexCoord0 - center) / zoom;
+					float fogFill = clamp(Pi2.z, 0.0, 1.0);
+					float px = max(Pi2.w, 0.00005);
+					// Feather widths in source UV, sized for ~N output pixels under current zoom.
+					float featherIn = 8.0 * px / zoom;
+					float featherOut = 16.0 * px / zoom;
+
+					float edgeDist = min(
+						min(sourceUV.x, sourceUV.y),
+						min(maxUV.x - sourceUV.x, maxUV.y - sourceUV.y)
+					);
+
+					float cell = 14.0;
+					vec2 cellUV = floor(TexCoord0 * cell);
+					float n0 = fract(sin(dot(cellUV, vec2(12.9898, 78.233))) * 43758.5453);
+					float n1 = fract(sin(dot(cellUV + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453);
+					float n2 = fract(sin(dot(cellUV + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+					float softN = (n0 + n1 + n2) * 0.333333;
+					vec3 fogColor = vec3(0.035, 0.04, 0.045);
+					fogColor = mix(fogColor, vec3(0.055, 0.07, 0.05), 0.1 * fogFill * (0.4 + 0.6 * softN));
+
+					if(edgeDist >= featherIn){
+						gl_FragColor = Color0 * texture2D(Texture0, sourceUV);
+					}else if(edgeDist >= 0.0){
+						// Inside near edge: blend toward neutral fog. Still valid Texture0.
+						vec4 sharp = Color0 * texture2D(Texture0, sourceUV);
+						float inBlend = clamp(1.0 - edgeDist / max(featherIn, 1e-5), 0.0, 1.0) * 0.55;
+						gl_FragColor = vec4(mix(sharp.rgb, fogColor, inBlend), sharp.a);
+					}else{
+						// Outside: never sample Texture0 (no dynamic pixel bleed).
+						float outAmt = clamp((-edgeDist) / max(featherOut, 1e-5), 0.0, 1.0);
+						vec3 col = mix(fogColor, vec3(0.02, 0.022, 0.025), outAmt * 0.65);
+						gl_FragColor = vec4(col, 1.0);
+					}
+				}
+            }
+        ]]></fragment>
+    </shader>
 </shaders>

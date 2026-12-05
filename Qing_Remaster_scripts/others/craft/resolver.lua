@@ -878,25 +878,26 @@ end
 local function form_log_write(row)
 	if not dev_env.probes_allowed() then return end
 	if not M.enable_form_log then return end
+	if not dev_env.file_export_allowed() then return end
 	row = row or {}
 	row.fr = Game():GetFrameCount()
 	local line = form_log_encode_value(row)
+	local paths = {
+		"mods/Qing_remaster/codex_work/logs/craft_form_debug.jsonl",
+		"../mods/Qing_remaster/codex_work/logs/craft_form_debug.jsonl",
+	}
+	local mode = M._form_log_ready and "a" or "w"
 	pcall(function()
-		if not io or not io.open then return end
-		-- 唯一规范文件；仅两种相对写法（禁止根目录/机器绝对路径兜底）
-		local paths = {
-			"mods/Qing_remaster/codex_work/logs/craft_form_debug.jsonl",
-			"../mods/Qing_remaster/codex_work/logs/craft_form_debug.jsonl",
-		}
-		local mode = M._form_log_ready and "a" or "w"
 		for _, path in ipairs(paths) do
-			local f = io.open(path, mode)
+			local f = select(1, dev_env.safe_io_open(path, mode))
 			if f then
-				f:write(line .. "\n")
-				f:close()
-				M._form_log_ready = true
-				M._form_log_path = path
-				return
+				local ok_write = f:write(line .. "\n")
+				local ok_close = f:close()
+				if ok_write and ok_close ~= false then
+					M._form_log_ready = true
+					M._form_log_path = path
+					return
+				end
 			end
 		end
 	end)

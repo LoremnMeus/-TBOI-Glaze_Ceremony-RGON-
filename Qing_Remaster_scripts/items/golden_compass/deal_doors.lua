@@ -352,6 +352,19 @@ local function is_mom_boss_case(room)
 	return tonumber(bid) == BOSS_TYPE_MOM
 end
 
+-- Match special_quest_doors VIRTUAL_DOOR_DEPTH so wall-render virtual doors draw correctly.
+local MOM_SIM_DOOR_DEPTH = -1000
+
+local function apply_mom_sim_door_depth(anchor)
+	if not anchor then
+		return
+	end
+	pcall(function()
+		anchor.DepthOffset = MOM_SIM_DOOR_DEPTH
+		anchor.SortingLayer = 0
+	end)
+end
+
 --- Mom only: simulated deal door via grid_doors virtual carrier (no GRID_DOOR spawn).
 local function ensure_mom_sim_deal_door(tag, deal_type)
 	if runtime.boss_89_mom_sim_door and runtime.boss_89_mom_sim_door.ok then
@@ -360,6 +373,7 @@ local function ensure_mom_sim_deal_door(tag, deal_type)
 		for _, v in ipairs(grid_door.doors or {}) do
 			if v and v.virtual and v.slot == DoorSlot.RIGHT0 then
 				still = true
+				apply_mom_sim_door_depth(v.anchor)
 				break
 			end
 		end
@@ -390,6 +404,7 @@ local function ensure_mom_sim_deal_door(tag, deal_type)
 	end)
 	if ok then
 		spawned = ret
+		apply_mom_sim_door_depth(spawned)
 	else
 		err = tostring(ret)
 	end

@@ -226,6 +226,53 @@ end
 		end
 	end
 
+	local ep_life_zh = language_key() == "zh"
+	local escaped_process_life_group = start_probe_module(
+		"audit_escaped_process_lifecycle",
+		ep_life_zh and "逃逸进程" or "Escaped Process",
+		"QingRemasterOptions_GroupEscapedProcessLifecycleProbe"
+	)
+	if escaped_process_life_group then
+	do
+		add_text(
+			escaped_process_life_group,
+			ep_life_zh
+				and "临时生命周期探针：记录抽取/强制命中/交付/演出入口与阶段。默认关闭，不写存档，不改玩法。"
+				or "Temporary lifecycle probe: draws / force-hit / delivery / escape stages. Default off. No save. No gameplay change."
+		)
+		local function ep_life_probe()
+			return dev_env.require_probe("Qing_Remaster_scripts.debug.escaped_process_lifecycle_probe")
+		end
+		local enable_id = "QingRemasterOptions_EscapedProcessLifeEnabled"
+		ImGui.AddCheckbox(escaped_process_life_group, enable_id, ep_life_zh and "启用生命周期记录" or "Enable lifecycle log", nil, false)
+		ImGui.AddCallback(enable_id, ImGuiCallback.Render, function()
+			local probe = ep_life_probe()
+			local cfg = probe and probe.get_config and probe.get_config() or {}
+			ImGui.UpdateData(enable_id, ImGuiData.Value, cfg.enabled == true)
+		end)
+		ImGui.AddCallback(enable_id, ImGuiCallback.Edited, function(value)
+			local probe = ep_life_probe()
+			if probe and probe.set_enabled then
+				probe.set_enabled(value == true)
+			end
+		end)
+		local status_id = "QingRemasterOptions_EscapedProcessLifeStatus"
+		imgui_layout.add_wrapped_text(escaped_process_life_group, status_id, "idle")
+		ImGui.AddCallback(status_id, ImGuiCallback.Render, function()
+			local probe = ep_life_probe()
+			imgui_layout.update_text(status_id, (probe and probe.get_preview_text and probe.get_preview_text()) or "n/a")
+		end)
+		local probe_output = require("Qing_Remaster_scripts.debug.probe_output")
+		probe_output.add_probe_output_controls(escaped_process_life_group, ep_life_probe, {
+			id_prefix = "QingRemasterOptions_EscapedProcessLifeOut",
+			summary_label = ep_life_zh and "复制摘要" or "Copy Summary",
+			full_label = ep_life_zh and "复制完整日志" or "Copy Full Log",
+			export_label = ep_life_zh and "导出 JSONL" or "Export JSONL",
+			clear_label = ep_life_zh and "清空日志" or "Clear Log",
+		})
+	end
+	end
+
 	local seeker_wall_probe_group = start_probe_module("item_seeker_wall_probe", text("group_seeker_wall_probe"), "QingRemasterOptions_GroupSeekerWallProbe")
 	do
 		local status_id = "QingRemasterOptions_SeekerWallProbeStatus"

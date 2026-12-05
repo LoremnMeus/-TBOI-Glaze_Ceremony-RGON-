@@ -54,9 +54,31 @@ function manager.Init(mod)
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Resource_Familiars_holder"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Bobby_holder"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Paschal_holder"))
-	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Crown_holder"))
-	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Watcher_holder"))
-	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Ludovico_holder"))
+	local craft_crown = require("Qing_Remaster_scripts.mimics.Craft_Crown_holder")
+	table.insert(manager.items,#manager.items + 1,craft_crown)
+	local craft_watcher = require("Qing_Remaster_scripts.mimics.Craft_Watcher_holder")
+	table.insert(manager.items,#manager.items + 1,craft_watcher)
+	local craft_ludo = require("Qing_Remaster_scripts.mimics.Craft_Ludovico_holder")
+	table.insert(manager.items,#manager.items + 1,craft_ludo)
+	do
+		local air = require("Qing_Remaster_scripts.items.Item_Air_Flight")
+		local dyn = require("Qing_Remaster_scripts.others.craft_dynamic_stats")
+		local watcher = require("Qing_Remaster_scripts.items.Item_The_Watcher")
+		local craft_fam = require("Qing_Remaster_scripts.mimics.Craft_Familiar_holder")
+		if craft_crown.bind_modules then
+			craft_crown.bind_modules(air, dyn)
+		end
+		if craft_watcher.bind_watcher_module then
+			craft_watcher.bind_watcher_module(watcher)
+		end
+		if craft_ludo.bind_craft_familiar then
+			craft_ludo.bind_craft_familiar(craft_fam)
+		end
+		local craft_adv = require("Qing_Remaster_scripts.mimics.Craft_Advanced_Familiars_holder")
+		if craft_adv.bind_air_flight then
+			craft_adv.bind_air_flight(air)
+		end
+	end
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Evil_Eye_holder"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Aux_Entities_holder"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.mimics.Craft_Bandwidth_Manager"))

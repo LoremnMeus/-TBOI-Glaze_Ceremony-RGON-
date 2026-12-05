@@ -180,8 +180,15 @@ local function extra_mark_offset(scale, surface)
 	return Vector(172 * scale.X, -5 * scale.Y)
 end
 
+local tracker_mod
+function manager.bind_achievement_tracker(mod)
+	if type(mod) == "table" then
+		tracker_mod = mod
+	end
+	return tracker_mod
+end
 local function tracker()
-	return package.loaded["Qing_Remaster_scripts.core.achievement_tracker"]
+	return tracker_mod
 end
 
 local function ensure_store()

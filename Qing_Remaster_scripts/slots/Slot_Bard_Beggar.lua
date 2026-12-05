@@ -362,6 +362,10 @@ end,
 
 table.insert(item.ToCall,#item.ToCall + 1,{CallBack = ModCallbacks.MC_POST_NEW_ROOM, params = nil,
 Function = function(_)
+	-- 调试：强制不出现时跳过秘密出口房自然生成（手动 Spawn 按钮仍可用）
+	if item.debug_is_suppress_spawn and item.debug_is_suppress_spawn() then
+		return
+	end
 	local room = Game():GetRoom()
 	local stage = Game():GetLevel():GetStage()
 	local seed = Game():GetSeeds():GetStageSeed(stage)
@@ -395,6 +399,7 @@ end,
 
 local debug_state = {
 	overrides = {coin = nil, key = nil, bomb = nil, heart = nil},
+	suppress_spawn = false,
 	room_uses = {}, heart_rolls = {}, route = nil,
 	stats = {discounts = 0, explosions = 0, heart_rolls = 0, heart_converts = 0},
 	lifecycle = {}, price_quotes = {},
@@ -681,6 +686,7 @@ table.insert(item.ToCall,#item.ToCall + 1,{CallBack = ModCallbacks.MC_POST_GAME_
 Function = function(_,continue)
 	debug_state = {
 		overrides = {coin = nil, key = nil, bomb = nil, heart = nil},
+		suppress_spawn = false,
 		room_uses = {}, heart_rolls = {}, route = nil,
 		stats = {discounts = 0, explosions = 0, heart_rolls = 0, heart_converts = 0},
 		lifecycle = {{event = continue and "continue" or "new_run", floor = floor_key()}}, price_quotes = {},
@@ -693,6 +699,26 @@ end,
 })
 
 function item.debug_get_state() return debug_state end
+function item.debug_is_suppress_spawn()
+	return debug_state.suppress_spawn == true
+end
+function item.debug_set_suppress_spawn(enabled)
+	debug_state.suppress_spawn = enabled == true
+	debug_state.lifecycle[#debug_state.lifecycle + 1] = {
+		event = enabled == true and "suppress_spawn_on" or "suppress_spawn_off",
+		floor = floor_key(),
+		room = room_key(),
+	}
+	-- 开启时顺手清掉当前房间已存在的自然/残留乞丐，避免开关无效的观感
+	if enabled == true and item.entity and item.entity.Type and item.entity.Variant then
+		for _,ent in ipairs(Isaac.FindByType(item.entity.Type,item.entity.Variant,-1,false,false)) do
+			if ent and ent.Exists and ent:Exists() then
+				ent:Remove()
+			end
+		end
+	end
+	return true
+end
 function item.debug_is_override(kind) return debug_active(kind) end
 function item.debug_set_override(kind, enabled)
 	if not DEBUG_KINDS[kind] then return false end

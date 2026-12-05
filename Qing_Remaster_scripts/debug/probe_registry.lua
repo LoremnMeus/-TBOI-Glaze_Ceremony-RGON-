@@ -97,6 +97,10 @@ local entries = {
 		runtime = "Qing_Remaster_scripts.debug.incandescence_flame_probe",
 		ui = {id = "audit_incandescence_flame", category = "items"},
 	},
+	escaped_process_lifecycle = {
+		runtime = "Qing_Remaster_scripts.debug.escaped_process_lifecycle_probe",
+		ui = {id = "audit_escaped_process_lifecycle", category = "items"},
+	},
 	celestial_stars = {
 		runtime = "Qing_Remaster_scripts.others.celestial_stars_probe",
 		ui = {id = "audit_celestial_stars", category = "items"},

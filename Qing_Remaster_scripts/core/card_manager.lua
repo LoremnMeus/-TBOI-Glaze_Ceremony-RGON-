@@ -14,7 +14,14 @@ function manager.Init(mod)
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.cards.Card_00r_Fool"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.cards.Card_01_Witch"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.cards.Card_01_Invoker"))
-	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.cards.Card_01_Wizard"))
+	local wizard = require("Qing_Remaster_scripts.cards.Card_01_Wizard")
+	table.insert(manager.items,#manager.items + 1,wizard)
+	do
+		local portal = require("Qing_Remaster_scripts.others.portal_holder")
+		if portal.bind_wizard then
+			portal.bind_wizard(wizard)
+		end
+	end
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.cards.Card_01r_Sage"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.cards.Card_02_Priestess"))
 	table.insert(manager.items,#manager.items + 1,require("Qing_Remaster_scripts.cards.Card_02r_Priestess"))

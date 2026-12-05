@@ -784,6 +784,10 @@ local LANG = {
 		charon_pickup_radius = "Pickup safe radius",
 		charon_pickup_radius_help = "Radius in pixels kept clear around pickups during Seija compatibility.",
 		group_bloody_map = "Bloody Map",
+		group_deadwood = "Deadwood of Stillrite",
+		deadwood_help = "Force Seija floor-regrow testing for held Deadwood.",
+		deadwood_seija = "Force Seija enhancement",
+		deadwood_seija_help = "When enabled, treats holders as Seija for testing. When disabled, only real Seija buff conditions apply.",
 		group_perhaps_chosen = "Perhaps Chosen",
 		perhaps_chosen_help = "Pending queue size, Force Seija, and force-attach for testing. Restore defaults resets Seija force and clears pending.",
 		perhaps_chosen_status = "Status",
@@ -1582,6 +1586,10 @@ local LANG = {
 		charon_pickup_radius = "掉落物安全半径",
 		charon_pickup_radius_help = "Seija 兼容生效时，掉落物周围不生成黑潮的像素半径。",
 		group_bloody_map = "红地图",
+		group_deadwood = "安祭的枯木",
+		deadwood_help = "测试正邪下层再生：持有枯木进入新层时重新生长在起始房间。",
+		deadwood_seija = "强制 Seija 增幅",
+		deadwood_seija_help = "开启时无论玩家状态都视为满足 Seija；关闭时仅实际 Seija 增幅条件生效。",
 		group_perhaps_chosen = "似有所选",
 		perhaps_chosen_help = "可调 Pending 队列数量、强制 Seija，以及本房立刻挂接。恢复默认会关掉强制 Seija 并清空 Pending。",
 		perhaps_chosen_status = "状态",
@@ -3009,6 +3017,16 @@ end,
 
 function item.Init(mod)
 	item.create_menu()
+end
+
+do
+	local schema = require("Qing_Remaster_scripts.others.mod_config_schema")
+	if schema.bind_modules then
+		schema.bind_modules(item, ModConfig)
+	end
+	if ModConfig.bind_options_holder then
+		ModConfig.bind_options_holder(item)
+	end
 end
 
 if REPENTOGON and ImGui then

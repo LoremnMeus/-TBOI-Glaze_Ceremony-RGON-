@@ -44,7 +44,8 @@ local hud_nodes
 
 local function profile_time()
 	if not profile_enabled then return nil end
-	return os and os.clock and os.clock() * 1000 or Isaac.GetTime()
+	-- Prefer engine wall clock; --luadebug os.clock is optional diagnostic only.
+	return Isaac.GetTime()
 end
 
 local function profile_record(name, start)

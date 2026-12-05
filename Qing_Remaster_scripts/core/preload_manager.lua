@@ -1,4 +1,5 @@
--- 启动期模块预加载：在其他模组改写全局 require 搜索路径前写入 package.loaded。
+-- 启动期模块预加载：在其他模组改写全局 require 搜索路径前完成 early pin，并保存模块引用到 manager.loaded。
+-- 正式运行环境不保证提供 Lua 标准库 package；生产代码应使用 require 返回值或 manager.get_loaded。
 -- 只做 early pin。callback 注册必须由 exactly one business manager 负责。
 -- 新增运行时 helper/data 或可能延迟首次使用的模块时，统一登记在这里。
 local manager = {}
@@ -301,6 +302,17 @@ local function callback_summary(module)
 		return nil
 	end
 	return table.concat(found, ", ")
+end
+
+function manager.get_loaded(path)
+	return manager.loaded[path]
+end
+
+function manager.note_loaded(path, module)
+	if type(path) == "string" and module ~= nil then
+		manager.loaded[path] = module
+	end
+	return module
 end
 
 function manager.Init()

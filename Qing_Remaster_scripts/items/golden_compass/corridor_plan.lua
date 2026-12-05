@@ -213,8 +213,7 @@ local boss_pool_catalog = require("Qing_Remaster_scripts.items.golden_compass.bo
 -- Pin for runtime.lua (Luna/Fragmented north mirror); do not first-require from callbacks.
 do
 	local north_path = "Qing_Remaster_scripts.items.golden_compass.north_secret_mirror"
-	require(north_path)
-	local north = package.loaded[north_path]
+	local north = require(north_path)
 	if type(north) ~= "table"
 		or type(north.append_to_special_room_plan) ~= "function"
 		or type(north.finalize_after_place) ~= "function"
@@ -225,8 +224,7 @@ end
 -- Pin StageAPI fixed-room layout guard (78/84/X-skull); StageAPI may be nil at load.
 do
 	local guard_path = "Qing_Remaster_scripts.items.golden_compass.stageapi_layout_guard"
-	require(guard_path)
-	local guard = package.loaded[guard_path]
+	local guard = require(guard_path)
 	if type(guard) ~= "table" or type(guard.activate_for_pending) ~= "function" then
 		error("golden_compass.corridor_plan: stageapi_layout_guard eager-pin missing API")
 	end
@@ -1255,6 +1253,16 @@ local function pick_shop(stage_stb, required_doors, root_seed, sgid, pending)
 	return row
 end
 
+--- Sheol/Cathedral/Dark Room/Chest: challenge *entry* layouts prefer Womb RoomSet.
+--- Does not change miniboss, default combat, or the floor-wide stage_stb.
+local function challenge_entry_stage_stb(stage_stb, pending)
+	local stage = pending and tonumber(pending.restore_stage)
+	if stage == LevelStage.STAGE5 or stage == LevelStage.STAGE6 then
+		return StbType.WOMB
+	end
+	return stage_stb
+end
+
 local function pick_challenge_or_miniboss(stage_stb, required_doors, root_seed, sgid, pending)
 	local rng, rng_seed = make_sgid_rng(root_seed, sgid)
 	local use_challenge = rng:RandomInt(2) == 0
@@ -1266,9 +1274,15 @@ local function pick_challenge_or_miniboss(stage_stb, required_doors, root_seed, 
 		opts.challenge_stage_type = pending and pending.restore_stage_type
 		return opts
 	end
+	local function layout_stb_for(room_type)
+		if room_type == RoomType.ROOM_CHALLENGE then
+			return challenge_entry_stage_stb(stage_stb, pending)
+		end
+		return stage_stb
+	end
 	local row = pick_typed(
 		first,
-		stage_stb,
+		layout_stb_for(first),
 		required_doors,
 		root_seed,
 		sgid,
@@ -1282,7 +1296,7 @@ local function pick_challenge_or_miniboss(stage_stb, required_doors, root_seed, 
 	end
 	row = pick_typed(
 		second,
-		stage_stb,
+		layout_stb_for(second),
 		required_doors,
 		root_seed,
 		sgid + 1,

@@ -15,6 +15,14 @@ local item = {
 	registry = {},
 }
 
+local craft_familiar_mod
+function item.bind_craft_familiar(mod)
+	if type(mod) == "table" then
+		craft_familiar_mod = mod
+	end
+	return craft_familiar_mod
+end
+
 local KNIFE_ANM2 = "gfx/008.000_moms knife.anm2"
 local RING_SUBTYPE = (LaserSubType and LaserSubType.LASER_SUBTYPE_RING_LUDOVICO) or 1
 local BRIM_RING_VARS = {[1]=true,[9]=true,[10]=true,[11]=true,[14]=true,[15]=true}
@@ -73,8 +81,7 @@ local function collect_baby_satellites(air, player, profile)
 	if not air or not profile or not profile.extras then return out end
 	local extras = profile.extras
 	local air_h = air_ptr(air)
-	local CraftFam = package.loaded["Qing_Remaster_scripts.mimics.Craft_Familiar_holder"]
-		or require("Qing_Remaster_scripts.mimics.Craft_Familiar_holder")
+	local CraftFam = craft_familiar_mod
 	local rows = {
 		{
 			variant = FamiliarVariant.INCUBUS,

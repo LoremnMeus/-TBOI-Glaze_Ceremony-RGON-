@@ -7,6 +7,8 @@ local selection_holder = require("Qing_Remaster_scripts.others.selection_holder"
 local item_color_holder = require("Qing_Remaster_scripts.others.Item_color_holder")
 local unique_holder = require("Qing_Remaster_scripts.others.Unique_holder")
 local gui = require("Qing_Remaster_scripts.auxiliary.gui")
+local grid_layout = require("Qing_Remaster_scripts.auxiliary.selection_grid_layout")
+local attack_holder = require("Qing_Remaster_scripts.callbacks.attack_trigger_holder")
 
 local item = {
 	ToCall = {}, pre_ToCall = {}, myToCall = {}, post_ToCall = {},
@@ -144,11 +146,6 @@ local function commit(player,entry,color_id,slot)
 	return true
 end
 
-local function columns(player,count)
-	local n=math.max(3,math.ceil(math.sqrt(math.max(1,count))))
-	local top=Isaac.WorldToScreen(player.Position)+Vector(0,-97.5)
-	return math.max(math.ceil(math.max(1,count)/math.max(1,math.ceil(top.Y/20))),n)
-end
 local function draw(pos,text,color,center)
 	gui.draw_ch(pos,text,1,1,color,center==true,ffont)
 end
@@ -160,30 +157,44 @@ local function progress_sprites()
 	return item.progress_sprites
 end
 local function selector_icon(gfx)
-	local sprite=Sprite()
-	sprite:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true)
-	sprite:Play("Idle",true); sprite:ReplaceSpritesheet(0,gfx); sprite:LoadGraphics()
-	return sprite
+	return grid_layout.make_icon_sprite(gfx)
+end
+local function clamp_ring_center(preferred)
+	local safe=grid_layout.get_safe_rect()
+	local radius=78
+	local x=preferred.X
+	local y=preferred.Y
+	if x-radius<safe.x0 then x=safe.x0+radius end
+	if x+radius>safe.x1 then x=safe.x1-radius end
+	if y-radius<safe.y0 then y=safe.y0+radius end
+	if y+radius>safe.y1 then y=safe.y1-radius end
+	return Vector(x,y)
 end
 local function render_grid(player,menu,origin)
 	local list=menu.list or {}
 	if #list==0 then draw(origin,lang()=="zh" and "没有可献祭道具" or "No eligible collectible",KColor(1,1,1,1),true) return end
-	local cols=columns(player,#list)
-	local rows=math.ceil(#list/cols)
-	local start=origin-Vector(15*(cols-1)/2,15*(rows-1)/2)
+	local layout=grid_layout.compute({
+		count=#list,
+		preferred_anchor=origin,
+		selected_index=menu.sel or 0,
+		icon_size=16,
+		spacing=17,
+		min_scale=0.6,
+		anchor_mode="top",
+	})
+	menu._grid_layout=layout
+	local scale=layout.scale or 1
+	local spr_scale=0.5*scale
 	for ii,info in ipairs(list) do
-		local sprite=auxi.load_item(info.id,{Anm="gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2"})
-		if sprite then
-			sprite.Scale=Vector(.5,.5)
-			local index=ii-1
-			local pos=start+Vector(15*(index%cols),15*math.floor(index/cols))
+		local pos=grid_layout.cell_pos(layout,ii-1)
+		if pos then
+			local sprite=grid_layout.make_icon_sprite(info.spritename)
+			grid_layout.apply_scale(sprite,spr_scale)
 			sprite:Render(pos,Vector(0,0),Vector(0,0))
-			if index==(menu.sel or 0) then
-				local mark=Sprite()
-				mark:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true)
-				mark:Play("Idle",true)
-				mark:ReplaceSpritesheet(0,"gfx/ui/math/catch_mark.png")
-				mark:LoadGraphics(); mark.Scale=Vector(.5,.5); mark:Render(pos,Vector(0,0),Vector(0,0))
+			if (ii-1)==(menu.sel or 0) then
+				local mark=grid_layout.make_icon_sprite("gfx/ui/math/catch_mark.png")
+				grid_layout.apply_scale(mark,spr_scale)
+				mark:Render(pos,Vector(0,0),Vector(0,0))
 			end
 		end
 	end
@@ -193,7 +204,7 @@ local function render_menu(player)
 	local values=item.get_values(player)
 	local sprites=progress_sprites()
 	local bar=sprites.bar
-	local center=Isaac.WorldToScreen(player.Position)+Vector(0,-40)
+	local center=clamp_ring_center(Isaac.WorldToScreen(player.Position)+Vector(0,-40))
 	local ring_rotation=menu.ang or 0
 	sprites.base.Rotation=ring_rotation; sprites.base.Scale=Vector(1,1)
 	sprites.base.Color=Color(.18,.18,.18,.72,0,0,0)
@@ -259,16 +270,21 @@ local function move(player,dir)
 	end
 	local count=#(menu.list or {})
 	if count==0 then menu.toselect=nil; return -1 end
-	local cols=columns(player,count)
-	local rows=math.ceil(count/cols)
+	local layout=menu._grid_layout or grid_layout.compute({
+		count=count,
+		preferred_anchor=Isaac.WorldToScreen(player.Position)+Vector(0,-5),
+		selected_index=menu.sel or 0,
+		icon_size=16,
+		spacing=17,
+		min_scale=0.6,
+		anchor_mode="top",
+	})
 	local index=menu.sel or 0
-	local x,y=index%cols,math.floor(index/cols)
-	if dir==5 then x=(x+1)%cols elseif dir==4 then x=(x+cols-1)%cols
-	elseif dir==7 then y=(y+1)%rows elseif dir==6 then y=(y+rows-1)%rows
-	elseif dir==9 then
+	if dir==9 then
 		menu.seled=menu.list[index+1]; menu.toselect=nil; return
+	elseif dir==4 or dir==5 or dir==6 or dir==7 then
+		menu.sel=grid_layout.move_index(layout,index,dir,count)
 	end
-	menu.sel=math.min(count-1,x+y*cols)
 end
 
 local function active_holder(color_id)
@@ -326,15 +342,30 @@ table.insert(item.pre_ToCall,{CallBack=ModCallbacks.MC_ENTITY_TAKE_DMG,params=En
 end})
 table.insert(item.myToCall,{CallBack=enums.Callbacks.POST_ATTACK_DPS_SAMPLE,params=nil,Function=function(_,event)
 	local player,ent=event and event.player,event and event.member
+	local attack=event and event.attack
 	if not player or not ent or not player:HasCollectible(item.entity) or not active(item.get_values(player),5) then return end
 	-- One sample → one three-puddle trail. Continuous weapons rely on DPS sampler cadence; no per-member lock.
-	local origin=event.position or ent.Position or player.Position
-	local direction=event.direction or ent.Velocity or Vector(0,0)
-	if direction:Length()>.01 then direction=direction:Normalized() else direction=Vector(0,0) end
-	for distance=0,40,20 do
-		local creep=Isaac.Spawn(EntityType.ENTITY_EFFECT,EffectVariant.PLAYER_CREEP_HOLYWATER_TRAIL,0,origin+direction*distance,Vector(0,0),player):ToEffect()
-		if creep then creep.Timeout=45; creep.Scale=.7; creep.CollisionDamage=player.Damage*.66; creep:Update() end
+	-- Origin/direction from Attack Aim Context (laser Angle), not member Velocity.
+	local source=event.attack_source or (attack and attack.source)
+	local aim=attack_holder.classifier.GetAttackAimContext(source,attack,event)
+	local function spawn_trail(origin,direction)
+		if not origin or not direction or direction:Length()<0.01 then return end
+		direction=direction:Normalized()
+		for distance=0,40,20 do
+			local creep=Isaac.Spawn(EntityType.ENTITY_EFFECT,EffectVariant.PLAYER_CREEP_HOLYWATER_TRAIL,0,origin+direction*distance,Vector(0,0),player):ToEffect()
+			if creep then creep.Timeout=45; creep.Scale=.7; creep.CollisionDamage=player.Damage*.66; creep:Update() end
+		end
 	end
+	if aim and aim.state=="pending" then
+		attack_holder.WhenAttackDirectionReady(attack,function(atk,dir,state)
+			if state~="resolved" or not dir then return end
+			local origin=(aim and aim.position) or (atk and atk.position) or ent.Position or player.Position
+			spawn_trail(origin,dir)
+		end)
+		return
+	end
+	if not aim or aim.state=="unavailable" or not aim.direction then return end
+	spawn_trail(aim.position or event.position or ent.Position or player.Position,aim.direction)
 end})
 table.insert(item.ToCall,{CallBack=ModCallbacks.MC_NPC_UPDATE,params=nil,Function=function(_,npc)
 	local data=npc:GetData(); if data[item.own_key.."champion_roll"] or npc.FrameCount<2 then return end

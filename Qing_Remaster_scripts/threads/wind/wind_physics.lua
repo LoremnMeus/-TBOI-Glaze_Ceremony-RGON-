@@ -3,10 +3,11 @@
 
 local env_config = require("Qing_Remaster_scripts.threads.wind.environment_config")
 local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local PROBE_PATH = "Qing_Remaster_scripts.threads.wind.wind_pipeline_probe"
 local function probe()
-	local mod = package.loaded[PROBE_PATH]
+	local mod = dev_env.get_loaded_probe and dev_env.get_loaded_probe(PROBE_PATH)
 	if type(mod) == "table" and mod.is_listening and mod.is_listening() then
 		return mod
 	end

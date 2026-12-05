@@ -1217,14 +1217,22 @@ return {
 					content_type = "Item",
 				},
 			},
-			-- 解锁条件：撒旦
-			["Satan"] = {
+			-- 解锁条件：死寂
+			["Hush"] = {
 				{
-					uid = "Suture_Needle",
-					id = "33",
-					enum_key = "Suture_Needle",
-					name = "Suture Needle",
-					kind = "active",
+					uid = "Deadwood_of_Stillrite",
+					id = "192",
+					enum_key = "Deadwood_of_Stillrite",
+					name = "Deadwood of Stillrite",
+					kind = "passive",
+					content_type = "Item",
+				},
+				{
+					uid = "Snapped_Twig",
+					id = "193",
+					enum_key = "Snapped_Twig",
+					name = "Snapped Twig",
+					kind = "passive",
 					content_type = "Item",
 				},
 			},
@@ -1542,11 +1550,11 @@ return {
 			-- 解锁条件：???
 			["BlueBaby"] = {
 				{
-					uid = "Dark_Mysticism",
-					id = "113",
-					enum_key = "Dark_Mysticism",
-					name = "Dark Mysticism",
-					kind = "passive",
+					uid = "Minimal_Mushroom",
+					id = "194",
+					enum_key = "Minimal_Mushroom",
+					name = "Minimal Mushroom",
+					kind = "active",
 					content_type = "Item",
 				},
 			},
@@ -1557,14 +1565,6 @@ return {
 					id = "139",
 					enum_key = "Baby_Autio",
 					name = "Baby Autio",
-					kind = "familiar",
-					content_type = "Item",
-				},
-				{
-					uid = "Bewitching_Moon",
-					id = "189",
-					enum_key = "Bewitching_Moon",
-					name = "Bewitching Moon",
 					kind = "familiar",
 					content_type = "Item",
 				},
@@ -1642,17 +1642,6 @@ return {
 					id = "53",
 					enum_key = "Wavering_Eyes",
 					name = "Wavering Eyes",
-					kind = "passive",
-					content_type = "Item",
-				},
-			},
-			-- 解锁条件：祸兽
-			["Beast"] = {
-				{
-					uid = "Regenesis",
-					id = "171",
-					enum_key = "Regenesis",
-					name = "Regenesis",
 					kind = "passive",
 					content_type = "Item",
 				},
@@ -2102,6 +2091,17 @@ return {
 		},
 		-- 模组角色：里玛丽
 		["Marriano_B"] = {
+			-- 解锁条件：羔羊
+			["Lamb"] = {
+				{
+					uid = "Suture_Needle",
+					id = "33",
+					enum_key = "Suture_Needle",
+					name = "Suture Needle",
+					kind = "active",
+					content_type = "Item",
+				},
+			},
 			-- 解锁条件：死寂
 			["Hush"] = {
 				{
@@ -2109,6 +2109,17 @@ return {
 					id = "95",
 					enum_key = "Disequilibrium",
 					name = "Disequilibrium",
+					kind = "passive",
+					content_type = "Item",
+				},
+			},
+			-- 解锁条件：母亲
+			["Mother"] = {
+				{
+					uid = "Escaped_Process",
+					id = "195",
+					enum_key = "Escaped_Process",
+					name = "Escaped Process",
 					kind = "passive",
 					content_type = "Item",
 				},
@@ -2127,6 +2138,28 @@ return {
 		},
 		-- 模组角色：里艾提奥
 		["Autio_B"] = {
+			-- 解锁条件：???
+			["BlueBaby"] = {
+				{
+					uid = "Regenesis",
+					id = "171",
+					enum_key = "Regenesis",
+					name = "Regenesis",
+					kind = "passive",
+					content_type = "Item",
+				},
+			},
+			-- 解锁条件：羔羊
+			["Lamb"] = {
+				{
+					uid = "Dark_Mysticism",
+					id = "113",
+					enum_key = "Dark_Mysticism",
+					name = "Dark Mysticism",
+					kind = "passive",
+					content_type = "Item",
+				},
+			},
 			-- 解锁条件：死寂
 			["Hush"] = {
 				{
@@ -2141,6 +2174,17 @@ return {
 		},
 		-- 模组角色：里露
 		["Lu_B"] = {
+			-- 解锁条件：???
+			["BlueBaby"] = {
+				{
+					uid = "Bewitching_Moon",
+					id = "189",
+					enum_key = "Bewitching_Moon",
+					name = "Bewitching Moon",
+					kind = "familiar",
+					content_type = "Item",
+				},
+			},
 			-- 解锁条件：死寂
 			["Hush"] = {
 				{
@@ -2160,6 +2204,28 @@ return {
 					enum_key = "Alien_Savior",
 					name = "Alien Savior",
 					kind = "passive",
+					content_type = "Item",
+				},
+			},
+			-- 解锁条件：祸兽
+			["Beast"] = {
+				{
+					uid = "The_Witness",
+					id = "191",
+					enum_key = "The_Witness",
+					name = "The Witness",
+					kind = "familiar",
+					content_type = "Item",
+				},
+			},
+			-- 解锁条件：贪婪模式
+			["GreedMode"] = {
+				{
+					uid = "Golden_Compass",
+					id = "190",
+					enum_key = "Golden_Compass",
+					name = "Golden Compass",
+					kind = "active",
 					content_type = "Item",
 				},
 			},

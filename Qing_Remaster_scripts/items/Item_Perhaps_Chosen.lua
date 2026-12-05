@@ -842,13 +842,15 @@ end
 
 --- MATERIALIZED → QUEUED（同一 token，仅一次）。使用保存的原始 price/shop，不读当前 Price。
 --- Entity 上的 pending_entry_state 在此之后表示 token 已入队；实体本身即将被清理。
-local function notify_reserved_judgment_invalidate(pickup)
-	local modname = "Qing_Remaster_scripts.items.Item_Reserved_Judgment"
-	local rj = package.loaded[modname]
-	if not rj then
-		local ok, loaded = pcall(require, modname)
-		if ok then rj = loaded end
+local reserved_judgment_mod
+function item.bind_reserved_judgment(mod)
+	if type(mod) == "table" then
+		reserved_judgment_mod = mod
 	end
+	return reserved_judgment_mod
+end
+local function notify_reserved_judgment_invalidate(pickup)
+	local rj = reserved_judgment_mod
 	if rj and rj.InvalidateSourcePickup then
 		rj.InvalidateSourcePickup(pickup)
 	end

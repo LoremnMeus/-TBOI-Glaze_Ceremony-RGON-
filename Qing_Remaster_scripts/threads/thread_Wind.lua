@@ -9,20 +9,21 @@ local wind = require("Qing_Remaster_scripts.threads.wind.wind_runtime")
 local env_wind = require("Qing_Remaster_scripts.threads.wind.environment_controller")
 local boss_wind = require("Qing_Remaster_scripts.bosses.Zennith.boss_wind_controller")
 local encounter = require("Qing_Remaster_scripts.threads.wind.storm_encounter")
-
-local PROBE_PATH = "Qing_Remaster_scripts.threads.wind.wind_pipeline_probe"
-local function wind_probe_note_trigger(info)
-	local mod = package.loaded[PROBE_PATH]
-	if type(mod) == "table" and mod.is_listening and mod.is_listening() and mod.note_trigger then
-		mod.note_trigger(info)
-	end
-end
 local Unlocker = require("Qing_Remaster_scripts.core.unlock_manager")
 local delay_buffer = require("Qing_Remaster_scripts.auxiliary.delay_buffer")
 local Dialog_holder = require("Qing_Remaster_scripts.others.Dialog_holder")
 local gate = require("Qing_Remaster_scripts.story.story_runtime_gate")
 local bfs_policy = require("Qing_Remaster_scripts.threads.wind.wind_start_policy")
 local geo_dir = require("Qing_Remaster_scripts.threads.wind.wind_geo_direction")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
+
+local PROBE_PATH = "Qing_Remaster_scripts.threads.wind.wind_pipeline_probe"
+local function wind_probe_note_trigger(info)
+	local mod = dev_env.get_loaded_probe and dev_env.get_loaded_probe(PROBE_PATH)
+	if type(mod) == "table" and mod.is_listening and mod.is_listening() and mod.note_trigger then
+		pcall(mod.note_trigger, info)
+	end
+end
 
 local item = {
 	ToCall = {},
@@ -1218,8 +1219,5 @@ function item.build_activation_check()
 		bfs_report = bfs,
 	}
 end
-
-package.loaded["Qing_Remaster_scripts.threads.thread_Wind"] = item
-require("Qing_Remaster_scripts.threads.wind.wind_test_runner")
 
 return item

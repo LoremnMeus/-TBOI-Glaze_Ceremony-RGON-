@@ -10,6 +10,14 @@ local item = {
 	ModConfigSettings = {},
 }
 
+local options_holder
+function item.bind_options_holder(mod)
+	if type(mod) == "table" then
+		options_holder = mod
+	end
+	return options_holder
+end
+
 function item.get_initlist()
 	return {
 		Items_allow = true,
@@ -248,8 +256,9 @@ table.insert(item.myToCall, #item.myToCall + 1, {CallBack = enums.Callbacks.PRE_
 Function = function(_)
 	item.ModConfigSettings = save.ModConfigSettings or item.ModConfigSettings or {}
 	save.ModConfigSettings = item.ModConfigSettings
-	local o = package.loaded["Qing_Remaster_scripts.callbacks.rgon_imgui_options_holder"]
-	if o and o.get_settings then o.get_settings() end
+	if options_holder and options_holder.get_settings then
+		options_holder.get_settings()
+	end
 end,
 })
 

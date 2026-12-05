@@ -194,7 +194,7 @@ add("Item",enums.Items.Alchemy_Pot,{
 		content_type = "Item",
 		key = "Alchemy_Pot",
 		name = "Alchemy Pot",
-		remaster_status = "unchanged",
+		remaster_status = "presentation",
 		achievement = true,
 		achievement_path = "gfx/ui/Some achievements/achievement_Alchemy_Pot.png",
 })
@@ -538,7 +538,7 @@ add("Item",enums.Items.Reversal_Film,{
 		content_type = "Item",
 		key = "Reversal_Film",
 		name = "Reversal Film",
-		remaster_status = "",
+		remaster_status = "unchanged",
 		achievement = true,
 		achievement_path = "gfx/ui/Some achievements/achievement_reversal_film.png",
 })
@@ -1306,6 +1306,46 @@ add("Item",enums.Items.Golden_Compass,{
 		content_type = "Item",
 		key = "Golden_Compass",
 		name = "Golden Compass",
+		remaster_status = "new",
+		achievement = false,
+		achievement_path = "",
+})
+add("Item",enums.Items.The_Witness,{
+		content_type = "Item",
+		key = "The_Witness",
+		name = "The Witness",
+		remaster_status = "new",
+		achievement = false,
+		achievement_path = "",
+})
+add("Item",enums.Items.Deadwood_of_Stillrite,{
+		content_type = "Item",
+		key = "Deadwood_of_Stillrite",
+		name = "Deadwood of Stillrite",
+		remaster_status = "new",
+		achievement = false,
+		achievement_path = "",
+})
+add("Item",enums.Items.Snapped_Twig,{
+		content_type = "Item",
+		key = "Snapped_Twig",
+		name = "Snapped Twig",
+		remaster_status = "new",
+		achievement = false,
+		achievement_path = "",
+})
+add("Item",enums.Items.Minimal_Mushroom,{
+		content_type = "Item",
+		key = "Minimal_Mushroom",
+		name = "Minimal Mushroom",
+		remaster_status = "new",
+		achievement = false,
+		achievement_path = "",
+})
+add("Item",enums.Items.Escaped_Process,{
+		content_type = "Item",
+		key = "Escaped_Process",
+		name = "Escaped Process",
 		remaster_status = "new",
 		achievement = false,
 		achievement_path = "",

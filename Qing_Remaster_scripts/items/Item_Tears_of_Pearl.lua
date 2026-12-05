@@ -187,14 +187,6 @@ function item.clear_pearl_tear(ent, player)
 	return true
 end
 
-local function sample_shot_dir(event)
-	local dir = event and event.direction
-	if dir and dir:Length() > 0.01 then return dir end
-	local ent = event and event.member
-	if ent and ent.Velocity and ent.Velocity:Length() > 0.01 then return ent.Velocity end
-	return Vector(1, 0)
-end
-
 table.insert(item.myToCall, #item.myToCall + 1, {CallBack = enums.Callbacks.POST_ATTACK_DPS_SAMPLE, params = nil,
 Function = function(_, event)
 	local player = event and event.player
@@ -223,8 +215,25 @@ Function = function(_, event)
 		end
 		return
 	end
-	local tdir = sample_shot_dir(event):Normalized() * player.ShotSpeed * 10
-	item.fire_pearl_tear(nil, event.position or ent.Position, tdir, player)
+	-- Non-tear: Aim Context (laser Angle / techx / knife). Probability already passed.
+	local classifier = attack_holder.classifier
+	local aim = classifier.GetAttackAimContext(source, attack, event)
+	local speed = (player.ShotSpeed or 1) * 10
+	local function launch(pos, dir)
+		if not dir or not pos then return end
+		if not player or not player:Exists() then return end
+		item.fire_pearl_tear(nil, pos, dir:Normalized() * speed, player)
+	end
+	if aim and aim.state == "pending" then
+		attack_holder.WhenAttackDirectionReady(attack, function(atk, dir, state)
+			if state ~= "resolved" or not dir then return end
+			local pos = (aim and aim.position) or (atk and atk.position) or ent.Position or player.Position
+			launch(pos, dir)
+		end)
+		return
+	end
+	if not aim or aim.state == "unavailable" or not aim.direction then return end
+	launch(aim.position or event.position or ent.Position, aim.direction)
 end,
 })
 table.insert(item.post_ToCall, #item.post_ToCall + 1, {CallBack = ModCallbacks.MC_PRE_TEAR_COLLISION, params = nil,

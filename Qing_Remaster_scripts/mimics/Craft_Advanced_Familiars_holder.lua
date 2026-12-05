@@ -2,8 +2,17 @@
 local H = require("Qing_Remaster_scripts.mimics.Craft_Familiar_holder")
 local CraftProfile = require("Qing_Remaster_scripts.others.craft_combat_profile")
 local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local item = {pre_ToCall = {}, ToCall = {}, myToCall = {}, own_key = "Craft_Advanced_Familiars_holder_"}
+
+local air_mod
+function item.bind_air_flight(mod)
+	if type(mod) == "table" then
+		air_mod = mod
+	end
+	return air_mod
+end
 
 local function is_lilith(player)
 	return player and player:GetPlayerType() == PlayerType.PLAYER_LILITH
@@ -15,7 +24,10 @@ local function queue_flight_attack(adapter, ctx)
 	if profile and profile.weapon == 8 then
 		return true
 	end
-	local Air = require("Qing_Remaster_scripts.items.Item_Air_Flight")
+	local Air = air_mod
+	if not Air or not Air.queue_craft_aux_attack then
+		return false
+	end
 	local mul = is_lilith(ctx.player) and adapter.lilith_damage_mul or adapter.damage_mul
 	return Air.queue_craft_aux_attack(ctx.air, ctx.familiar.Position, ctx.aim_vector, mul, adapter.name, ctx.familiar, adapter.knife_scale)
 end
@@ -95,7 +107,7 @@ end
 
 -- 必须在 render_gemini 之前声明：否则函数体里的 get_probe 会解析成全局 nil
 local function get_probe()
-	return package.loaded["Qing_Remaster_scripts.others.gemini_motion_probe"]
+	return dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.others.gemini_motion_probe")
 end
 
 --- 逻辑≈30Hz、渲染≈60Hz：用半步速度插值，避免自绘相对引擎实体「一顿一顿」
@@ -279,7 +291,7 @@ local function sprite_play(fam, sprite, animation, force)
 	end
 	sprite:Play(animation, force == nil and true or force)
 	if collecting and probe.note_anim_action then
-		probe.note_anim_action(fam, "Play", before_anim, before_frame, sprite:GetAnimation(), sprite:GetFrame())
+		pcall(probe.note_anim_action, fam, "Play", before_anim, before_frame, sprite:GetAnimation(), sprite:GetFrame())
 	end
 end
 
@@ -312,7 +324,7 @@ local function sprite_update_by_clock(fam, sprite)
 		did = true
 	end
 	if did and collecting and probe.note_anim_action then
-		probe.note_anim_action(fam, "Update", before_anim, before_frame, sprite:GetAnimation(), sprite:GetFrame())
+		pcall(probe.note_anim_action, fam, "Update", before_anim, before_frame, sprite:GetAnimation(), sprite:GetFrame())
 	end
 end
 
@@ -568,7 +580,10 @@ local function queue_cain_other_eye_attack(adapter, ctx)
 	if profile and profile.weapon == 8 then
 		return true
 	end
-	local Air = require("Qing_Remaster_scripts.items.Item_Air_Flight")
+	local Air = air_mod
+	if not Air or not Air.queue_craft_aux_attack then
+		return false
+	end
 	local aim = ctx.aim_vector
 	if not aim or aim:Length() < 0.01 then
 		aim = item.random_cain_other_eye_aim(ctx.player)

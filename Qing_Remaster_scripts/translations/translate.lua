@@ -1427,18 +1427,16 @@ item.Collectibles = {
         zh = {
             Name = "卓尔金神历",
             Desc = "祈祷神历的宿命",
-            Description = "使用后选择1件持有道具，换取接近其品质的三选一"..
-            "#原道具与新获得道具均成为临时道具"..
-            "#{{Warning}} 受伤时抵挡伤害，并失去神历与临时道具"..
-            "#之后重新获得神历时，恢复此前的临时道具",
+            Description = "使用后选择一件持有的道具，并从三个同品质道具中选择一件，两者均转为临时道具"..
+            "#{{Warning}} 抵挡一次伤害，随后失去神历和所有临时道具"..
+            "#失去神历后，新生成的道具将与神历轮换，重新拾取神历即可取回临时道具",
         },
         en = {
             Name = "Tzolkin",
             Desc = "Replay the divine calendar",
-            Description = "Choose 1 held item and trade it for a 3-choice near its quality"..
-            "#The original and chosen items both become temporary"..
-            "#{{Warning}} Taking damage blocks the hit and loses Tzolkin and temporary items"..
-            "#Reclaiming Tzolkin restores those temporary items",
+            Description = "On use, choose a held item, then choose one of three same-quality items; both become temporary"..
+            "#{{Warning}} Blocks one hit, then loses Tzolkin and all temporary items"..
+            "#After loss, new items cycle with Tzolkin; pick it up again to reclaim the temporary items",
         },
     },
     [66] = {
@@ -1824,9 +1822,9 @@ item.Collectibles = {
             Name = "白日梦",
             Desc = "如果四级道具能从天上掉下来就好了",
             Description = "每层开始时，在起始房间静止约5秒进入梦境"..
-            "#梦见一个品质4道具，梦中按 {{ButtonLT}} 可放弃当前候选并等待下一件"..
-            "#{{Timer}} 约60秒后醒来，获得当前候选的效果直到本层结束"..
-            "#{{Warning}} 离开起始房前没有入睡，本层将无法再次做梦",
+            "#梦见一个品质4道具，按 {{ButtonLT}} 放弃当前候选并等待下一件"..
+            "#按 {{ButtonRT}} 醒来，获得当前候选的效果直到本层结束"..
+            "#{{Timer}} 梦境最多持续60秒，离开起始房间后无法再次入睡",
             SeijaNerf = "改为梦见0级道具",
         },
         en = {
@@ -1834,8 +1832,8 @@ item.Collectibles = {
             Desc = "If only my wish would come true",
             Description = "At floor start, stand still ~5s in the starting room to enter a dream"..
             "#Dream a quality 4 item; press {{ButtonLT}} to discard it and wait for the next"..
-            "#{{Timer}} After ~60s, wake with the current pick's effect for the floor"..
-            "#{{Warning}} If you leave the start room before sleeping, no dream this floor",
+            "#Press {{ButtonRT}} to wake with the current pick's effect for the floor"..
+            "#{{Timer}} Dreams last up to 60s; leaving the start room prevents sleeping again",
             SeijaNerf = "Dream quality 0 items instead",
         },
     },
@@ -3717,18 +3715,16 @@ item.Collectibles = {
         zh = {
             Name = "天外救星",
             Desc = "他们听见了。",
-            Description = "#在未清理的战斗房中首次受到敌人伤害时发出求救信号"..
-            "#同房再次受伤时，抵挡伤害并召唤飞碟"..
-            "#飞碟吸走普通敌人、弹幕和障碍物，并用激光扫射剩余敌人"..
-            "#救援后需清理3个其他战斗房才能再次求救，换层时恢复",
+            Description = "#同一房间内第二次受到敌人伤害时，抵挡伤害并召唤飞碟"..
+            "#飞碟吸走玩家与敌人，并用激光扫射房间"..
+            "#救援后清理3个房间或进入新楼层，即可再次触发",
         },
         en = {
             Name = "Alien Savior",
             Desc = "They heard you.",
-            Description = "#First enemy hit in an uncleared combat room sends an SOS"..
-            "#A second hit in the same room blocks the damage and summons a UFO"..
-            "#The UFO sucks up normal enemies, projectiles, and obstacles, then lasers the rest"..
-            "#After rescue, clear 3 other combat rooms to call again; restores on a new floor",
+            Description = "#The second enemy hit in the same room blocks damage and summons a UFO"..
+            "#The UFO pulls in the player and enemies, then lasers the room"..
+            "#After a rescue, clear 3 rooms or enter a new floor to trigger again",
         },
     },
     [173] = {
@@ -3876,6 +3872,102 @@ item.Collectibles = {
             BookOfVirtues = "Fireplace room reward becomes an Angel Room item with an angel statue",
             BookOfBelial = "Fireplace room reward becomes a Devil Room item with a devil statue",
             SeijaNerf = "The corridor floor gains Darkness, Lost, Unknown, Maze, and Blind",
+        },
+    },
+    [180] = {
+        Name = "见证者",
+        id = Items.The_Witness,
+        type = "familiar",
+        xmlId = 191,
+        zh = {
+            Name = "见证者",
+            Desc = "答案就在眼前",
+            Description = "一个尝试用一笔画连接所有敌人的跟班"..
+            "#沿绘制的路线冲刺，每次接触敌人造成7点伤害",
+        },
+        en = {
+            Name = "The Witness",
+            Desc = "In plain sight",
+            Description = "A familiar that attempts to connect all enemies in a single stroke"..
+            "#Dashes along the path, dealing 7 contact damage",
+        },
+    },
+    [181] = {
+        Name = "安祭的枯木",
+        id = Items.Deadwood_of_Stillrite,
+        type = "passive",
+        xmlId = 192,
+        zh = {
+            Name = "安祭的枯木",
+            Desc = "伐倒这树！砍下枝子！",
+            Description = "{{ArrowDown}} 全属性下降"..
+            "#尝试拾取时，有概率改为获得折枝或树上的果实"..
+            "#{{Collectible"..tostring(Items.Snapped_Twig).."}} 随机提升一项属性",
+            SeijaBuff = "进入新楼层时，持有的枯木会重新生长在起始房间",
+        },
+        en = {
+            Name = "Deadwood of Stillrite",
+            Desc = "Hew down the tree! Cut off his branches!",
+            Description = "{{ArrowDown}} All stats down"..
+            "#Attempting to pick it up may grant a Snapped Twig or a fruit from the tree instead"..
+            "#{{Collectible"..tostring(Items.Snapped_Twig).."}} Increases a random stat",
+            SeijaBuff = "Held Deadwood regrows in the starting room of each new floor",
+        },
+    },
+    [182] = {
+        Name = "折枝",
+        id = Items.Snapped_Twig,
+        type = "passive",
+        xmlId = 193,
+        zh = {
+            Name = "折枝",
+            Desc = "还可指望发芽",
+            Description = "{{ArrowUp}} 随机提升一项属性",
+        },
+        en = {
+            Name = "Snapped Twig",
+            Desc = "That it will sprout again",
+            Description = "{{ArrowUp}} Randomly increases one stat",
+        },
+    },
+    [183] = {
+        Name = "超小蘑菇",
+        id = Items.Minimal_Mushroom,
+        type = "active",
+        xmlId = 194,
+        zh = {
+            Name = "超小蘑菇",
+            Desc = "看看有多小",
+            Description = "释放孢子使角色逐渐缩小"..
+            "#使用后解除本阶段缩小，并进入下一微观尺度"..
+            "#微观单位会伤害房间中的敌人",
+        },
+        en = {
+            Name = "Minimal Mushroom",
+            Desc = "See how small",
+            Description = "Spores gradually shrink you"..
+            "#On use, clear this phase of shrink and advance the micro scale"..
+            "#Micro units damage room enemies",
+        },
+    },
+    [184] = {
+        Name = "逃逸进程",
+        id = Items.Escaped_Process,
+        type = "passive",
+        xmlId = 195,
+        zh = {
+            Name = "逃逸进程",
+            Desc = "你不该找到这个",
+            Description = "每个房间首次受到敌人伤害时，跟班会抵消伤害并将你随机传送"..
+            "#跟班留在原地吸引敌人，随后消失"..
+            "#拾取前会逃往其他道具池，最多3次",
+        },
+        en = {
+            Name = "Escaped Process",
+            Desc = "You weren't supposed to find this",
+            Description = "On the first hostile hit in each room, the familiar negates the damage and teleports you to a random spot"..
+            "#The familiar stays behind to distract enemies, then vanishes"..
+            "#Escapes to other item pools up to 3 times before pickup",
         },
     },
 }
@@ -4536,16 +4628,16 @@ item.Cards = {
         zh = {
             Name = "XV - 邪心",
             Desc = "灵魂算子：重生",
-            Description = "{{DevilRoom}} 持有时，死亡后在恶魔房复活"..
-            "#使用后立即死亡并触发此次复活",
+            Description = "{{DevilRoom}} 持有时，死亡后以半颗心在恶魔房复活，并消耗此卡"..
+            "#主动使用后，立即触发上述复活效果",
             Frame = 21,
             tarotClothBuffs = "主动使用后返还此卡",
         },
         en = {
             Name = "XV - The Devil",
             Desc = "Soul = Rebirth",
-            Description = "{{DevilRoom}} While held, revive in a Devil Room after death"..
-            "#Using it kills you immediately and triggers this revival",
+            Description = "{{DevilRoom}} While held, revive in a Devil Room with half a heart upon death, consuming this card"..
+            "#Use to trigger this revival immediately",
             Frame = 21,
             tarotClothBuffs = "Returns this card after using it",
         },

@@ -2,6 +2,7 @@ local json = require("json")
 local g = require("Qing_Remaster_scripts.core.globals")
 local enums = require("Qing_Remaster_scripts.core.enums")
 local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
+local player_identity = require("Qing_Remaster_scripts.core.Player_identity")
 local delay_buffer = require("Qing_Remaster_scripts.auxiliary.delay_buffer")
 local Achievement_Display_holder = require("Qing_Remaster_scripts.others.Achievement_Display_holder")
 local callback_manager = require("Qing_Remaster_scripts.core.callback_manager")
@@ -116,7 +117,7 @@ item.RuntimeLoaded = false
 item.FIRST_SAVE_SLOT = 1
 item.LoadedSaveslot = nil
 item.DefaultSlotPreload = false
-item.PERSISTENT_PLAYER_DATA = {}
+item.PERSISTENT_PLAYER_DATA = player_identity.players()
 item.elses = {}
 item.UnlockData = {}
 -- Forward decl: identity callbacks registered above the helper body close over this upvalue.
@@ -156,9 +157,34 @@ local function sanitize_persistent_players_for_save(players)
 end
 
 local REGENESIS_STATE_KEY = "Item_Regenesis_state"
+local regenesis_mod
+local marks_mod
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
+
+function item.bind_regenesis_module(mod)
+	if type(mod) == "table" then
+		regenesis_mod = mod
+	end
+	return regenesis_mod
+end
+
+function item.bind_completion_marks_module(mod)
+	if type(mod) == "table" then
+		marks_mod = mod
+	end
+	return marks_mod
+end
 
 local function regenesis_module()
-	return package.loaded["Qing_Remaster_scripts.items.Item_Regenesis"]
+	return regenesis_mod
+end
+
+local function marks_module()
+	return marks_mod
+end
+
+local function loaded_probe(path)
+	return dev_env.get_loaded_probe and dev_env.get_loaded_probe(path) or nil
 end
 
 local function pack_elses_for_save(elses)
@@ -196,14 +222,14 @@ end
 
 function item.LockAll()
 	for u,v in pairs(item.over_unlock_info) do item.UnlockData[u] = item.get_achievement_init(v,false) end
-	local marks = package.loaded["Qing_Remaster_scripts.core.completion_marks_manager"]
+	local marks = marks_module()
 	if marks and marks.lock_all then marks.lock_all() end
 	Achievement_Display_holder.PlayAchievement("gfx/ui/Some achievements/achievement_All_Locked.png")
 end
 
 function item.UnLockAll()
 	for u,v in pairs(item.over_unlock_info) do item.UnlockData[u] = item.get_achievement_init(v,true) end
-	local marks = package.loaded["Qing_Remaster_scripts.core.completion_marks_manager"]
+	local marks = marks_module()
 	if marks and marks.unlock_all then marks.unlock_all() end
 	Achievement_Display_holder.PlayAchievement("gfx/ui/Some achievements/achievement_All_Unlocked.png")
 end
@@ -260,6 +286,7 @@ function item.SaveModData(reason)
 		RUN = {
 			ELSES = pack_elses_for_save(item.elses),
 			PERSISTENT_PLAYER_DATA = sanitize_persistent_players_for_save(item.PERSISTENT_PLAYER_DATA),
+			START_SEED = player_identity.current_start_seed(),
 		},
 	}
 	local payload = json.encode(SAVE_STATE)
@@ -353,13 +380,30 @@ function item.LoadModData(continue)
 		elses[REGENESIS_STATE_KEY] = regenesis.unpack_from_save(elses[REGENESIS_STATE_KEY])
 	end
 	local permanent = auxi.unpack_from_save(profile.PERMANENT_DATA) or {}
-	item.PERSISTENT_PLAYER_DATA = run.PERSISTENT_PLAYER_DATA or {}
-
+	local saved_players = run.PERSISTENT_PLAYER_DATA or {}
+	local start_seed = run.START_SEED
+	item.PERSISTENT_PLAYER_DATA = player_identity.players()
+	local loaded_elses = elses
+	local fresh_elses = elses
 	if continue ~= true then
 		local tbl = {}
 		callback_manager.work("POST_INHERIT_SAVE",function(funct,params) funct(nil,elses,tbl) end)
-		elses = tbl
-		item.PERSISTENT_PLAYER_DATA = {}
+		fresh_elses = tbl
+		saved_players = {}
+	else
+		fresh_elses = {}
+	end
+	local function apply_run(mode)
+		item.elses = mode == "restore" and loaded_elses or fresh_elses
+	end
+	if player_identity.load_round_open and player_identity.load_round_open() then
+		item.elses = fresh_elses
+		player_identity.submit_saved_identity(player_identity.provider(), saved_players, continue == true, apply_run, continue == true and player_identity.classify_run_seed(start_seed) or nil)
+	else
+		if player_identity._service_is_owner() then
+			player_identity.replace_players(saved_players)
+		end
+		apply_run(continue == true and "restore" or "fresh")
 	end
 
 	if type(unlock_packed) == "table" and type(unlock_packed.b) == "table" then
@@ -371,7 +415,6 @@ function item.LoadModData(continue)
 		item.UnlockData[cat] = item.UnlockData[cat] or {}
 	end
 
-	item.elses = elses
 	item.PermanentData = permanent
 	-- Runtime API alias only (not a save field). Callers may still use save.ConsistData.
 	item.ConsistData = item.PermanentData
@@ -510,7 +553,7 @@ local function identity_probe_snapshot(player, extra)
 end
 
 identity_probe_notify = function(event, player, extra)
-	local probe = package.loaded[IDENTITY_PROBE_PATH]
+	local probe = loaded_probe(IDENTITY_PROBE_PATH)
 	if type(probe) ~= "table" or type(probe.record_owner_event) ~= "function" then
 		return
 	end
@@ -707,6 +750,7 @@ end
 --l Game():GetPlayer(1):TakeDamage(0,0,EntityRef(Game():GetPlayer(1)),121)
 table.insert(item.pre_ToCall,#item.pre_ToCall + 1,{CallBack = ModCallbacks.MC_POST_PLAYER_UPDATE, params = nil,priority = -200,
 Function = function(_,player)
+	if not player_identity._service_is_owner() then return end
 	-- Observe only: tg_player is never assigned in-repo; `tp` is unbound in this scope.
 	local same_tg = auxi.check_for_the_same(player, item.tg_player)
 	if same_tg then
@@ -841,12 +885,16 @@ end
 
 table.insert(item.ToCall,#item.ToCall + 1,{CallBack = ModCallbacks.MC_POST_PLAYER_INIT, params = nil,		--小红罐、里拉萨路会让角色的种子反复变化，这点异常诡异。所以需要使用额外的策略来保证其正确。 此外，小红罐还会导致角色生成时类型变为0。
 Function = function(_,player)
+	if not player_identity._service_is_owner() then return end
 	item.try_find_idx(player,"Init")
 end,
 })
 
 table.insert(item.ToCall,#item.ToCall + 1,{CallBack = ModCallbacks.MC_POST_PLAYER_UPDATE, params = nil,
 Function = function(_,player)
+	if not player_identity._service_is_owner() then return end
+	player_identity.on_player_update(player)
+	if true then return end
 	local idx = player:GetData().__Index
 	-- Late adopt: BabySkin may become readable after Init; fold this index into FS sequence.
 	if item.is_found_soul_player(player)
@@ -897,7 +945,7 @@ end,
 })
 
 local function note_rewind_portal(event, extra)
-	local probe = package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+	local probe = loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 	if type(probe) ~= "table" or type(probe.record_external) ~= "function" then
 		return
 	end
@@ -967,7 +1015,7 @@ local function rebind_players_for_restore(tp)
 			check_vague_result = v_ok,
 			decision = p_ok and "check_p_data" or (v_ok and "check_vague_data" or "unbound"),
 		})
-		local probe = package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+		local probe = loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 		if type(probe) == "table" and type(probe.record_external) == "function" then
 			pcall(probe.record_external, {
 				source = "savedata",
@@ -1060,8 +1108,37 @@ Function = function(_, colid, rng, player, flags, slot, data)
 end,
 })
 
+function item.add_player(player, tp, opts)
+	return player_identity.add_player(player, tp, opts)
+end
+function item.check_p_data(player)
+	return player_identity.check_p_data(player)
+end
+function item.check_vague_data(player)
+	return player_identity.check_vague_data(player)
+end
+function item.try_find_idx(player, tp)
+	return player_identity.try_find_idx(player, tp)
+end
+function item.try_reclaim_found_soul(player, reason)
+	return player_identity.try_reclaim_found_soul(player, reason)
+end
+function item.is_found_soul_player(player)
+	return player_identity.is_found_soul_player(player)
+end
+function item.get_sub_idx(player)
+	return player_identity.get_sub_idx(player)
+end
+
 function item.Init(mod)
 	modReference = mod
+	local dispatcher = require("Qing_Remaster_scripts.core.Callback_dispatcher")
+	dispatcher.subscribe("Glaze_Ceremony", "POST_PLAYER_INIT_OVER", function(player)
+		callback_manager.work("POST_PLAYER_INIT_OVER", function(funct, params) funct(nil, player) end)
+	end)
+	dispatcher.subscribe("Glaze_Ceremony", "POST_PLAYER_SHIFT", function(player, old_type)
+		callback_manager.work("POST_PLAYER_SHIFT", function(funct, params) funct(nil, player, old_type) end)
+	end)
 	if REPENTOGON then
 		preload_first_saveslot()
 	end

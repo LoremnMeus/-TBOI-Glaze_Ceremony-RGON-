@@ -180,10 +180,14 @@ end
 
 function item.check_room(cnt)
 	cnt = cnt or tide_counter()
+	item.level_info = item.level_info or item.check_level()
 	local room = Game():GetRoom() local level = Game():GetLevel()
 	local idx = level:GetCurrentRoomDesc().SafeGridIndex
-	if item.level_info_safe[idx] + 1 < cnt then return {all = true,} end
-	--if item.level_info_safe_[idx] - 1 > cnt then return {none = true,} end
+	local safe_max = item.level_info_safe and item.level_info_safe[idx]
+	local safe_min = item.level_info_safe_ and item.level_info_safe_[idx]
+	if safe_max == nil then return {} end
+	if safe_max + 1 < cnt then return {all = true,} end
+	--if safe_min - 1 > cnt then return {none = true,} end
 	local set_tbl = {}
 	for slot = 0, DoorSlot.NUM_DOOR_SLOTS - 1 do
 		local door = room:GetDoor(slot)
@@ -191,7 +195,9 @@ function item.check_room(cnt)
 			local didx = door.TargetRoomIndex 
 			if didx >= 0 and didx < 169 then
 				local val = item.level_info[didx]
-				if val and val < cnt then table.insert(set_tbl,{id = door:GetGridIndex(),val = (item.level_info_safe_[idx] - 1) - val,}) end
+				if val and val < cnt and safe_min ~= nil then
+					table.insert(set_tbl,{id = door:GetGridIndex(),val = (safe_min - 1) - val,})
+				end
 			end
 		end
 	end
@@ -270,21 +276,48 @@ function item.try_remove_grid(i,force,positions)
 	end
 end
 
-table.insert(item.ToCall,#item.ToCall + 1,{CallBack = ModCallbacks.MC_POST_NEW_ROOM, params = nil,
-Function = function(_)
-	if auxi.have_player_has_collectible(item.entity) then 
-		item.level_info = item.check_level() 
-		item.check_room_list = item.check_room() 
+--- 重建层图 BFS + 当前房间潮汐网格。进房与中途获得道具时共用。
+function item.refresh_tide_maps(opts)
+	opts = opts or {}
+	if not auxi.have_player_has_collectible(item.entity) then
+		item.check_room_list = nil
+		return false
+	end
+	-- 本层潮汐计时以进层为准；若 Continue / 异常丢键，则从当前帧兜底起算
+	save.elses[item.own_key] = save.elses[item.own_key] or Game():GetFrameCount()
+	item.level_info = item.check_level()
+	item.check_room_list = item.check_room()
+	item.tide_spawn_frames = {}
+	item.room_positions = {}
+	local room = Game():GetRoom()
+	for grid_index = 0, room:GetGridSize() - 1 do
+		item.room_positions[grid_index] = room:GetGridPosition(grid_index)
+	end
+	if opts.reset_particles ~= false then
 		item.tide_particles = {}
 		item.render_buckets = {}
 		item.render_anchors = {}
 		item.render_anchor_rows = nil
-		item.tide_spawn_frames = {}
-		item.room_positions = {}
-		local room=Game():GetRoom()
-		for grid_index=0,room:GetGridSize()-1 do item.room_positions[grid_index]=room:GetGridPosition(grid_index) end
+	end
+	if opts.force_tide then
 		item.check_black_tide(true)
-	else item.check_room_list = nil end
+	end
+	return true
+end
+
+table.insert(item.ToCall,#item.ToCall + 1,{CallBack = ModCallbacks.MC_POST_NEW_ROOM, params = nil,
+Function = function(_)
+	item.refresh_tide_maps({force_tide = true, reset_particles = true})
+end,
+})
+
+table.insert(item.myToCall,#item.myToCall + 1,{CallBack = enums.Callbacks.POST_CHANGE_COLLECTIBLE, params = item.entity,
+Function = function(_,player,collectible,diff,curNum)
+	-- 中途首次（或再次）获得时补层图 BFS；仅失去时不刷新
+	if (diff or 0) <= 0 then return end
+	if not player or not auxi.has_have_coll(player,item.entity) then return end
+	item.holder_cache = nil
+	item.refresh_tide_maps({force_tide = true, reset_particles = false})
 end,
 })
 
@@ -457,14 +490,17 @@ function item.check_black_tide(force)
 		end
 	else
 		local idx = Game():GetLevel():GetCurrentRoomDesc().SafeGridIndex
-		for u,v in pairs(item.check_room_list) do
-			if counter - item.level_info_safe_[idx] > v - 0.5 then 
-				local pos=item.room_positions[u] or room:GetGridPosition(u)
-				local can_spawn=force or (frame-(item.tide_spawn_frames[u] or -9999)>=settings.spawn_interval)
-				if can_spawn and not is_protected(pos,protections) and try_generate(pos) then
-					item.tide_spawn_frames[u]=frame
+		local room_depth = item.level_info_safe_ and item.level_info_safe_[idx]
+		if room_depth ~= nil then
+			for u,v in pairs(item.check_room_list) do
+				if type(v) == "number" and counter - room_depth > v - 0.5 then
+					local pos=item.room_positions[u] or room:GetGridPosition(u)
+					local can_spawn=force or (frame-(item.tide_spawn_frames[u] or -9999)>=settings.spawn_interval)
+					if can_spawn and not is_protected(pos,protections) and try_generate(pos) then
+						item.tide_spawn_frames[u]=frame
+					end
+					item.try_remove_grid(u,force,protections)
 				end
-				item.try_remove_grid(u,force,protections)
 			end
 		end
 	end
@@ -477,14 +513,19 @@ function item.check_remove_pos(pos)
 	end
 	item.level_info = item.level_info or item.check_level()
 	item.check_room_list = item.check_room_list or item.check_room()
-	if item.check_room_list.all then return true
-	else
-		local counter = tide_counter()
-		local idx = Game():GetLevel():GetCurrentRoomDesc().SafeGridIndex
-		local id = Game():GetRoom():GetGridIndex(pos)
-		if counter - item.level_info_safe_[idx] > item.check_room_list[id] - 0.5 then
-			return true
-		end
+	if not item.check_room_list then return false end
+	if item.check_room_list.all then return true end
+	local counter = tide_counter()
+	local idx = Game():GetLevel():GetCurrentRoomDesc().SafeGridIndex
+	local id = Game():GetRoom():GetGridIndex(pos)
+	-- 潮汐未覆盖该格，或本房不在层图 BFS 结果中：不视为可清除/可伤区
+	local room_depth = item.level_info_safe_ and item.level_info_safe_[idx]
+	local cell_val = item.check_room_list[id]
+	if room_depth == nil or cell_val == nil then
+		return false
+	end
+	if counter - room_depth > cell_val - 0.5 then
+		return true
 	end
 	return false
 end

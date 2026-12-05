@@ -7,8 +7,10 @@ local state = require("Qing_Remaster_scripts.cards.death_field.state")
 local layout = require("Qing_Remaster_scripts.cards.death_field.layout")
 local visual = require("Qing_Remaster_scripts.cards.death_field.visual")
 local trinkets = require("Qing_Remaster_scripts.cards.death_field.trinket_effects")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local M = {}
+local executor
 
 local EID_KEY = C.OWN_KEY .. "eid"
 M.VARIANT = enums.Entities.Death_Field_Proxy
@@ -50,8 +52,15 @@ function M.is_proxy(ent)
 	return ent:GetData()[C.DATA_TAG] == true
 end
 
+function M.bind_executor(mod)
+	if type(mod) == "table" then
+		executor = mod
+	end
+	return executor
+end
+
 local function note_proxy_probe(row)
-	local probe = package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 	if type(probe) ~= "table" or type(probe.record_external) ~= "function" then
 		return
 	end
@@ -274,12 +283,8 @@ function M.spawn_proxy(player, entry, pos)
 	if q.Timeout ~= nil then
 		q.Timeout = 999999
 	end
-	local activatable = true
-	local ex = package.loaded["Qing_Remaster_scripts.cards.death_field.executor"]
-	if ex and ex.can_activate then
-		activatable = ex.can_activate(entry)
-	end
-	visual.update_proxy(q, entry, false, activatable)
+	local activatable = executor and executor.can_activate and executor.can_activate(entry)
+	visual.update_proxy(q, entry, false, activatable == true)
 
 	local store = store_for(player)
 	if store then
@@ -416,10 +421,8 @@ function M.on_update(ent)
 		ent.Timeout = 999999
 	end
 	local focus = player:GetData()[C.FOCUS_KEY]
-	local executor = package.loaded["Qing_Remaster_scripts.cards.death_field.executor"]
-		or require("Qing_Remaster_scripts.cards.death_field.executor")
-	local activatable = executor.can_activate(entry)
-	visual.update_proxy(ent, entry, focus == uid, activatable)
+	local activatable = executor and executor.can_activate and executor.can_activate(entry)
+	visual.update_proxy(ent, entry, focus == uid, activatable == true)
 	sync_eid_anchor(ent, d, entry)
 	if s and s.Update then
 		s:Update()

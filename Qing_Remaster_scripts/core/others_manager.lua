@@ -17,8 +17,16 @@ function Others_manager.Init(mod)
 	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.others.render_phase_holder"))
 	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.core.globals"))
 	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.core.savedata"))
-	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.core.completion_marks_manager"))
-	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.core.achievement_tracker"))
+	local completion_marks = require("Qing_Remaster_scripts.core.completion_marks_manager")
+	table.insert(Others_manager.items,#Others_manager.items + 1,completion_marks)
+	local achievement_tracker = require("Qing_Remaster_scripts.core.achievement_tracker")
+	table.insert(Others_manager.items,#Others_manager.items + 1,achievement_tracker)
+	if save.bind_completion_marks_module then
+		save.bind_completion_marks_module(completion_marks)
+	end
+	if completion_marks.bind_achievement_tracker then
+		completion_marks.bind_achievement_tracker(achievement_tracker)
+	end
 	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.core.unlock_manager"))
 	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.others.Input_holder"))
 	table.insert(Others_manager.items,#Others_manager.items + 1,require("Qing_Remaster_scripts.others.Console_holder"))

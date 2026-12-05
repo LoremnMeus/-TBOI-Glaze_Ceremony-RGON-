@@ -4,6 +4,8 @@
 -- profile.mixture overlays are reserved for true Runtime incompatibilities — not
 -- for re-copying Extra_Mixture_data hooks that already load via source_mixture_entry.
 
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
+
 local profiles = {
 	movement = {
 		move_chase = {
@@ -434,6 +436,13 @@ end
 --- Compare live profiles against codex_work reference snapshot (dev only).
 --- Does not require() the snapshot through package.path (codex_work is not runtime).
 function profiles.audit_against_reference_snapshot()
+	-- Dev-only baseline compare; loadfile needs --luadebug and is never a gameplay path.
+	if not (dev_env.probes_allowed and dev_env.probes_allowed()) then
+		return false, { "snapshot audit disabled on public release" }
+	end
+	if not (dev_env.has_capability and dev_env.has_capability("loadfile")) then
+		return false, { "loadfile unavailable (enable --luadebug for snapshot audit)" }
+	end
 	local baseline = nil
 	local load_err = nil
 	local candidates = {}
@@ -444,7 +453,7 @@ function profiles.audit_against_reference_snapshot()
 	candidates[#candidates + 1] = "codex_work/reference/stitch_edition/runtime_stitch_baseline_metadata.lua"
 	for i = 1, #candidates do
 		local path = candidates[i]
-		local chunk, err = loadfile(path)
+		local chunk, err = dev_env.safe_loadfile(path)
 		if chunk then
 			local ok, ret = pcall(chunk)
 			if ok and type(ret) == "table" then

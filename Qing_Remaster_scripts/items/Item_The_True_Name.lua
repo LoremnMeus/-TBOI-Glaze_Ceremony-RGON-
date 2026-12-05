@@ -6,7 +6,8 @@ local sound_tracker = require("Qing_Remaster_scripts.auxiliary.sound_tracker")
 local delay_buffer = require("Qing_Remaster_scripts.auxiliary.delay_buffer")
 local selection_holder = require("Qing_Remaster_scripts.others.selection_holder")
 local Imitate_item_holder = require("Qing_Remaster_scripts.callbacks.imitate_item_holder")
-local unique_holder = require("Qing_Remaster_scripts.others.Unique_holder") 
+local unique_holder = require("Qing_Remaster_scripts.others.Unique_holder")
+local grid_layout = require("Qing_Remaster_scripts.auxiliary.selection_grid_layout")
 
 local item = {
 	ToCall = {},
@@ -15,14 +16,12 @@ local item = {
 	entity = enums.Items.The_True_Name,
 	own_key = "Item_TT_Name_",
 	start_pos = Vector(0,-50),
-	mov_pos = Vector(15,0),
-	mov_pos2 = Vector(0,15),
 	limit = 100,
+	page_cols = 10,
+	page_rows = 10,
 	dir_time_limit = 20,
-	dirinfo = {
-		[1] = {x = -1,spritename = "gfx/ui/math/pre_mark.png",},
-		[2] = {x = 10,spritename = "gfx/ui/math/next_mark.png",},
-	},
+	-- half-size icons: layout uses 16px visual size; sprite Scale starts at 0.5
+	base_icon_scale = 0.5,
 }
 
 if true then
@@ -37,92 +36,131 @@ if true then
 	end
 end
 
-local function get_column(player,number) return 10 end
+local function page_capacity()
+	return item.page_cols * item.page_rows
+end
 
-local function get_render_sprite(player,id)
-	id = id + 1
-	local d = player:GetData()
-	local ret = Sprite()
-	ret:Load("gfx/mimics/The_True_Name/the_true_name_item.anm2",true)
-	ret:Play("Idle",true)
-	ret.Scale = Vector(0.5,0.5)
+local function page_valid_count(startid)
+	local remain = #item.Item_list - startid
+	if remain < 0 then remain = 0 end
+	return math.min(page_capacity(), remain)
+end
+
+local function page_layout(player, startid, local_index, valid_count)
+	return grid_layout.compute({
+		count = math.max(1, valid_count),
+		columns = item.page_cols,
+		preferred_anchor = Isaac.WorldToScreen(player.Position) + item.start_pos,
+		selected_index = local_index,
+		icon_size = 16,
+		spacing = 17,
+		min_scale = 0.6,
+	})
+end
+
+local function get_render_sprite(list_index0, scale)
+	local ret = grid_layout.make_icon_sprite(nil)
 	local config = Isaac:GetItemConfig()
-	if item.Item_list[id] and config:GetCollectible(item.Item_list[id]) then 
-		local col = config:GetCollectible(item.Item_list[id])
-		if item.Item_list[id] == enums.Items.It_s_a_trick then col = config:GetCollectible(save.elses.glazed_trick or 32) or config:GetCollectible(32) end
-		ret:ReplaceSpritesheet(0,col.GfxFileName)
+	local id = item.Item_list[list_index0 + 1]
+	if id and config:GetCollectible(id) then
+		local col = config:GetCollectible(id)
+		if id == enums.Items.It_s_a_trick then
+			col = config:GetCollectible(save.elses.glazed_trick or 32) or config:GetCollectible(32)
+		end
+		ret:ReplaceSpritesheet(0, col.GfxFileName)
 		ret:LoadGraphics()
 	end
-	return {sprite = ret,}
+	grid_layout.apply_scale(ret, (item.base_icon_scale or 0.5) * (scale or 1))
+	return ret
 end
 
 local function render_selector(player)
 	local d = player:GetData()
-	local column = get_column(player)
-	local row = 10
-	local cnt = row * column
-	local startid = (d[item.own_key.."counter"] or 0) - (d[item.own_key.."counter"] or 0) % cnt
-	local stpos = Isaac.WorldToScreen(player.Position) + item.start_pos - item.mov_pos * ((column - 1)/2) - item.mov_pos2 * row
-	for i = 0,cnt - 1 do
-		local x = i % row
-		local y = (i - x)/row
-		local info = get_render_sprite(player,startid + i)
-		local s = info.sprite
-		local tpos = stpos + x * item.mov_pos + y * item.mov_pos2
-		s:Render(tpos,Vector(0,0),Vector(0,0))
-		if (d[item.own_key.."counter"] or 0) == startid + i and (d[item.own_key.."tp"] or 0) == 0 then
-			local s2 = Sprite()
-			s2:Load("gfx/mimics/The_True_Name/the_true_name_item.anm2",true)
-			s2:Play("Idle",true)
-			s2:ReplaceSpritesheet(0,"gfx/ui/math/catch_mark.png")
-			s2:LoadGraphics()
-			s2.Scale = Vector(0.5,0.5)
-			s2:Render(tpos,Vector(0,0),Vector(0,0))
+	local cnt = page_capacity()
+	local counter = d[item.own_key.."counter"] or 0
+	local startid = counter - (counter % cnt)
+	local valid = page_valid_count(startid)
+	if valid <= 0 then return end
+	local local_index = counter - startid
+	if local_index >= valid then
+		local_index = valid - 1
+		d[item.own_key.."counter"] = startid + local_index
+	end
+	local layout = page_layout(player, startid, local_index, valid)
+	local scale = layout.scale or 1
+	local spr_scale = (item.base_icon_scale or 0.5) * scale
+	for i = 0, valid - 1 do
+		local tpos = grid_layout.cell_pos(layout, i)
+		if tpos then
+			local s = get_render_sprite(startid + i, scale)
+			s:Render(tpos, Vector(0, 0), Vector(0, 0))
+			if counter == startid + i and (d[item.own_key.."tp"] or 0) == 0 then
+				local s2 = grid_layout.make_icon_sprite("gfx/ui/math/catch_mark.png")
+				grid_layout.apply_scale(s2, spr_scale)
+				s2:Render(tpos, Vector(0, 0), Vector(0, 0))
+			end
 		end
 	end
-	for i = 1,2 do
-		local info = item.dirinfo[i]
-		local tpos = stpos + item.mov_pos * info.x + row * 0.45 * item.mov_pos2
-		local s = Sprite()
-		s:Load("gfx/mimics/The_True_Name/the_true_name_item.anm2",true)
-		s:Play("Idle",true)
-		s:ReplaceSpritesheet(0,info.spritename)
-		s:LoadGraphics()
-		s.Scale = Vector(0.5,0.5)
-		s:Render(tpos,Vector(0,0),Vector(0,0))
+	-- 翻页按钮：贴在已钳制网格的左右
+	local mid_y = layout.origin.Y + (math.min(layout.visible_rows, layout.rows) - 1) * layout.spacing * 0.45
+	local page_pos = {
+		[1] = Vector(layout.origin.X - layout.spacing, mid_y),
+		[2] = Vector(layout.origin.X + (layout.columns - 1) * layout.spacing + layout.spacing, mid_y),
+	}
+	local sheets = {
+		[1] = "gfx/ui/math/pre_mark.png",
+		[2] = "gfx/ui/math/next_mark.png",
+	}
+	for i = 1, 2 do
+		local tpos = page_pos[i]
+		local s = grid_layout.make_icon_sprite(sheets[i])
+		grid_layout.apply_scale(s, spr_scale)
+		s:Render(tpos, Vector(0, 0), Vector(0, 0))
 		if (d[item.own_key.."tp"] or 0) == i then
-			local s2 = Sprite()
-			s2:Load("gfx/mimics/The_True_Name/the_true_name_item.anm2",true)
-			s2:Play("Idle",true)
-			s2:ReplaceSpritesheet(0,"gfx/ui/math/catch_mark.png")
-			s2:LoadGraphics()
-			s2.Scale = Vector(0.5,0.5)
-			s2:Render(tpos,Vector(0,0),Vector(0,0))
+			local s2 = grid_layout.make_icon_sprite("gfx/ui/math/catch_mark.png")
+			grid_layout.apply_scale(s2, spr_scale)
+			s2:Render(tpos, Vector(0, 0), Vector(0, 0))
 		end
 	end
 end
 
 local function move(player,dir)
-	local column = get_column(player)
-	local row = 10
-	local cnt = row * column
-	local tot = math.ceil(#item.Item_list/100) * 100
+	local cols = item.page_cols
+	local rows = item.page_rows
+	local cnt = page_capacity()
+	local page_span = math.max(cnt, math.ceil(#item.Item_list / cnt) * cnt)
 	local d = player:GetData()
-	local start = (d[item.own_key.."counter"] or 0) % cnt
-	local startid = (d[item.own_key.."counter"] or 0) - start
-	local x = start % row
-	local y = (start - x)/row
+	local counter = d[item.own_key.."counter"] or 0
+	local local_index = counter % cnt
+	local startid = counter - local_index
+	local valid = page_valid_count(startid)
+	if valid <= 0 then return 0 end
+	if local_index >= valid then
+		local_index = valid - 1
+	end
+	local layout = page_layout(player, startid, local_index, valid)
+	local x = local_index % cols
+	local y = math.floor(local_index / cols)
 	if (d[item.own_key.."tp"] or 0) == 0 then
-		if dir == 4 then if x == 0 then d[item.own_key.."tp"] = 1 else x = x - 1 end
-		elseif dir == 5 then if x == row - 1 then d[item.own_key.."tp"] = 2 else x = x + 1 end
-		elseif dir == 6 then y = (y - 1 + column) % column
-		elseif dir == 7 then y = (y + 1) % column
-		elseif dir == 9 then 
+		if dir == 4 then
+			if x == 0 then d[item.own_key.."tp"] = 1
+			else
+				local_index = grid_layout.move_index(layout, local_index, 4, valid)
+			end
+		elseif dir == 5 then
+			local max_x = math.min(cols - 1, valid - 1 - y * cols)
+			if x >= max_x then d[item.own_key.."tp"] = 2
+			else
+				local_index = grid_layout.move_index(layout, local_index, 5, valid)
+			end
+		elseif dir == 6 or dir == 7 then
+			local_index = grid_layout.move_index(layout, local_index, dir, valid)
+		elseif dir == 9 then
 			local slot = auxi.check_slot_with_item(player,item.entity)
 			local adder = false
 			if auxi.have_player_has_collectible(CollectibleType.COLLECTIBLE_CHAOS) then
 			elseif not auxi.should_do_belial(player) then
-				adder = true 
+				adder = true
 				Imitate_item_holder.assign_fake_item(player,CollectibleType.COLLECTIBLE_CHAOS,true)
 			end
 			local rng = player:GetCollectibleRNG(item.entity)
@@ -153,19 +191,43 @@ local function move(player,dir)
 			player:SetActiveCharge(player:GetBatteryCharge(slot), slot)
 		end
 	elseif (d[item.own_key.."tp"] or 0) == 1 then
-		if dir == 9 then startid = (startid + tot - 100) % tot
-		elseif dir == 4 then d[item.own_key.."tp"] = 2 x = row - 1
-		elseif dir == 6 then d[item.own_key.."tp"] = 0 y = 0
-		elseif dir == 7 then d[item.own_key.."tp"] = 0 y = column - 1
-		elseif dir == 5 then d[item.own_key.."tp"] = 0 end
+		if dir == 9 then
+			startid = (startid + page_span - cnt) % page_span
+			valid = page_valid_count(startid)
+			local_index = math.min(local_index, math.max(0, valid - 1))
+		elseif dir == 4 then
+			d[item.own_key.."tp"] = 2
+			local_index = math.min(valid - 1, (cols - 1) + y * cols)
+		elseif dir == 6 then
+			d[item.own_key.."tp"] = 0
+			local_index = math.min(valid - 1, 0)
+		elseif dir == 7 then
+			d[item.own_key.."tp"] = 0
+			local_index = math.min(valid - 1, (rows - 1) * cols)
+		elseif dir == 5 then
+			d[item.own_key.."tp"] = 0
+		end
 	elseif (d[item.own_key.."tp"] or 0) == 2 then
-		if dir == 9 then startid = (startid + 100) % tot
-		elseif dir == 5 then d[item.own_key.."tp"] = 1 x = 0
-		elseif dir == 6 then d[item.own_key.."tp"] = 0 y = 0
-		elseif dir == 7 then d[item.own_key.."tp"] = 0 y = column - 1
-		elseif dir == 4 then d[item.own_key.."tp"] = 0 end
+		if dir == 9 then
+			startid = (startid + cnt) % page_span
+			valid = page_valid_count(startid)
+			local_index = math.min(local_index, math.max(0, valid - 1))
+		elseif dir == 5 then
+			d[item.own_key.."tp"] = 1
+			local_index = math.min(valid - 1, y * cols)
+		elseif dir == 6 then
+			d[item.own_key.."tp"] = 0
+			local_index = math.min(valid - 1, 0)
+		elseif dir == 7 then
+			d[item.own_key.."tp"] = 0
+			local_index = math.min(valid - 1, (rows - 1) * cols)
+		elseif dir == 4 then
+			d[item.own_key.."tp"] = 0
+		end
 	end
-	d[item.own_key.."counter"] = startid + x + y * row
+	if local_index < 0 then local_index = 0 end
+	if valid > 0 and local_index >= valid then local_index = valid - 1 end
+	d[item.own_key.."counter"] = startid + local_index
 	return 0
 end
 

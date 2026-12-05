@@ -9,6 +9,7 @@ local ui = require("Qing_Remaster_scripts.auxiliary.ui")
 local Room_holder = require("Qing_Remaster_scripts.others.Room_holder")
 local special_dest = require("Qing_Remaster_scripts.others.Special_Destination_holder")
 local portal_holder = require("Qing_Remaster_scripts.others.portal_holder")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local item = {
 	pre_ToCall = {},
@@ -109,7 +110,8 @@ end
 special_dest.bind_fool_portal_spawner(item.spawn_a_fool_port)
 
 local function note_wizard_probe(event, extra)
-	local probe = package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+	local env = dev_env
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 	if type(probe) ~= "table" or type(probe.record_external) ~= "function" then
 		return
 	end

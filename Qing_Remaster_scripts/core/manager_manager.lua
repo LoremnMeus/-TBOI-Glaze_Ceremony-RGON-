@@ -37,7 +37,7 @@ function manager.Make(mod)
 		manager.items[k].Init(mod)
 	end
 	-- Read-only: warn when a callback-bearing preload module never entered any
-	-- business manager.items. Compare by module table identity (same package.loaded).
+	-- business manager.items. Compare by module table identity (same require return / preload.loaded).
 	-- Does not register or repair — unlike the old collect_missing fallback.
 	do
 		local preload_manager = require("Qing_Remaster_scripts.core.preload_manager")

@@ -407,6 +407,14 @@ local function world_point_screen(world)
 	return Isaac.WorldToScreen(world)
 end
 
+local function is_water_reflect_pass()
+	return Game():GetRoom():GetRenderMode() == RenderMode.RENDER_WATER_REFLECT
+end
+
+--- Compute this familiar's screen pos for the current render callback.
+--- Only the normal render pass may write RENDER_CACHE_KEY; water-reflect uses a
+--- different offset path and must not poison later line endpoints this frame.
+--- Still returns the computed screen vector so PRE can rotate the star body in reflect.
 local function cache_familiar_render_position(ent, callback_offset)
 	if not ent or not ent.Exists or not ent:Exists() then
 		return nil
@@ -416,10 +424,12 @@ local function cache_familiar_render_position(ent, callback_offset)
 	local screen = Isaac.WorldToScreen(world)
 		+ (callback_offset or Vector.Zero)
 		- room:GetRenderScrollOffset()
-	ent:GetData()[RENDER_CACHE_KEY] = {
-		frame = Isaac.GetFrameCount(),
-		pos = Vector(screen.X, screen.Y),
-	}
+	if not is_water_reflect_pass() then
+		ent:GetData()[RENDER_CACHE_KEY] = {
+			frame = Isaac.GetFrameCount(),
+			pos = Vector(screen.X, screen.Y),
+		}
+	end
 	return screen
 end
 

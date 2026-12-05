@@ -7,6 +7,7 @@ local Tainted_Cain_holder = require("Qing_Remaster_scripts.mimics.Tainted_Cain_h
 local sound_tracker = require("Qing_Remaster_scripts.auxiliary.sound_tracker")
 local gui = require("Qing_Remaster_scripts.auxiliary.gui")
 local ui = require("Qing_Remaster_scripts.auxiliary.ui")
+local grid_layout = require("Qing_Remaster_scripts.auxiliary.selection_grid_layout")
 local unique_holder = require("Qing_Remaster_scripts.others.Unique_holder") 
 local Imitate_item_holder = require("Qing_Remaster_scripts.callbacks.imitate_item_holder")
 
@@ -15,20 +16,111 @@ local item = {
 	myToCall = {},
 	entity = enums.Items.Alchemy_Pot,
 	own_key = "Item_Alchemy_Pot_",
-	start_pos = Vector(-70,-50),
-	mov_pos = Vector(30,0),
-	mov_pos2 = Vector(0,30),
+	-- Y：相对玩家头顶；X 不再写死 -70，公式栏按实际间距整体居中
+	start_pos = Vector(0,-50),
 	limit = 3,
 	dir_time_limit = 20,
+	recipe_slots = 5,
+	combined_gap = 6,
+	recipe_digit_pad = 16,
 }
 auxi.add_to_seija(item.entity)
 
-local function get_column(player,number)
-	local ret = math.max(3,math.ceil(math.sqrt(number)))
-	local delpos = Isaac.WorldToScreen(player.Position) + item.start_pos - item.mov_pos2 * 0.5 	--ui.GetScreenSize()
-	local mxn = math.max(1,math.ceil(delpos.Y / 32))
-	ret = math.max(math.ceil(number / mxn),ret)
-	return ret
+local function text_scale_of(scale)
+	if scale < 0.75 then return 0.5 end
+	if scale < 1.5 then return 1 end
+	return 2
+end
+
+--- 公式栏五个图标整体居中于玩家头顶；首图标 = 中心 - 实际跨度一半。
+local function recipe_first_preferred(player, y)
+	local head = Isaac.WorldToScreen(player.Position)
+	local spacing = grid_layout.DEFAULTS.spacing or 34
+	return Vector(
+		head.X - (item.recipe_slots - 1) * spacing * 0.5,
+		y or (head.Y + item.start_pos.Y)
+	)
+end
+
+--- 公式栏独占底部一行；候选网格使用其上方剩余安全区（真正联合布局）。
+--- 候选横向锚点仍跟随当前配方槽位（保留从属关系）。
+local function alchemy_joint_layout(player, with_candidates)
+	local d = player:GetData()
+	local list = d[item.own_key.."list"] or {}
+	local tp = d.Alchemy_Pot_select_tp or 1
+	local full_safe = grid_layout.get_safe_rect()
+	local preferred = recipe_first_preferred(player)
+
+	local function build(recipe_preferred)
+		local recipe = grid_layout.fit_horizontal_row({
+			count = item.recipe_slots,
+			preferred_first = recipe_preferred,
+			safe = full_safe,
+		})
+		-- 按缩放后的实际跨度把公式栏整体对准玩家 X（越界时再由安全区夹住）
+		local head_x = Isaac.WorldToScreen(player.Position).X
+		local span = (recipe.count - 1) * recipe.spacing
+		local desired_first = head_x - span * 0.5
+		local dx = desired_first - recipe.origin.X
+		local half = recipe.icon_size * 0.5
+		local left = recipe.origin.X + dx - half
+		local right = recipe.origin.X + dx + span + half
+		if left < full_safe.x0 then dx = dx + (full_safe.x0 - left) end
+		right = recipe.origin.X + dx + span + half
+		if right > full_safe.x1 then dx = dx + (full_safe.x1 - right) end
+		if math.abs(dx) > 0.01 then
+			recipe.origin = Vector(recipe.origin.X + dx, recipe.origin.Y)
+			for i = 1, #recipe.positions do
+				local p = recipe.positions[i]
+				recipe.positions[i] = Vector(p.X + dx, p.Y)
+			end
+		end
+		local occupied_top = math.min(
+			recipe.origin.Y - recipe.icon_size * 0.5,
+			recipe.origin.Y - item.recipe_digit_pad * recipe.scale
+		)
+		local y1 = occupied_top - item.combined_gap
+		local cand_safe = {
+			x0 = full_safe.x0,
+			y0 = full_safe.y0,
+			x1 = full_safe.x1,
+			y1 = y1,
+			width = full_safe.x1 - full_safe.x0,
+			height = y1 - full_safe.y0,
+			screen = full_safe.screen,
+		}
+		local candidates = nil
+		if with_candidates then
+			if cand_safe.height < 8 then
+				cand_safe.y1 = cand_safe.y0 + 8
+				cand_safe.height = 8
+			end
+			local slot_pos = recipe.positions[tp] or recipe.origin
+			local half = (grid_layout.DEFAULTS.icon_size or 32) * 0.5
+			candidates = grid_layout.compute({
+				count = #list,
+				preferred_anchor = Vector(slot_pos.X, cand_safe.y1 - half),
+				selected_index = d["Alchemy_Pot_select_sl"] or 0,
+				safe = cand_safe,
+			})
+		end
+		return recipe, candidates, cand_safe, occupied_top
+	end
+
+	local recipe, candidates, cand_safe, occupied_top = build(preferred)
+	-- 上方不够放至少一行候选时：整块组合下移，给候选腾高度
+	if with_candidates and candidates and #list > 0 then
+		local min_h = (candidates.icon_size or 32) * (candidates.scale or 1)
+		if cand_safe.height < min_h then
+			local push = min_h - cand_safe.height
+			local max_y = full_safe.y1 - recipe.icon_size * 0.5
+			local new_y = math.min(preferred.Y + push, max_y)
+			if new_y > preferred.Y + 0.5 then
+				recipe, candidates = build(recipe_first_preferred(player, new_y))
+			end
+		end
+	end
+	return recipe, candidates
 end
 
 local function get_value_map(num,id,dontmul)
@@ -68,7 +160,13 @@ local function makeitemlist(player,id)
 			end
 		end
 	end
-	--local column = get_column(player,#d[item.own_key.."list"] + 1)
+	-- 仅保留一个清空配方槽位的红叉
+	table.insert(d[item.own_key.."list"], {
+		id = 0,
+		spritename = "gfx/ui/math/exclude_mark.png",
+		noword = true,
+		is_cancel = true,
+	})
 end
 
 local function reflush_selector(player)
@@ -83,9 +181,7 @@ end
 
 local function get_render_sprite(player,id)
 	local d = player:GetData()
-	local ret = Sprite()
-	ret:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true)
-	ret:Play("Idle",true)
+	local ret = grid_layout.make_icon_sprite(nil)
 	local config = Isaac:GetItemConfig()
 	local succ = false
 	local succid = -1
@@ -96,12 +192,12 @@ local function get_render_sprite(player,id)
 		if col then
 			ret:ReplaceSpritesheet(0,col.GfxFileName)
 			succ = true
-			succid = get_value_map(d["Alchemy_Pot_select_st"..tostring(i)] or 0,id)
+			succid = get_value_map(d["Alchemy_Pot_select_st"..tostring(id)] or 0,id)
 		else
 			if colid == 666 then
 				ret:ReplaceSpritesheet(0,"gfx/mimics/Alchemy_Pot/666.png")
 				succ = true
-				succid = get_value_map(d["Alchemy_Pot_select_st"..tostring(i)] or 0,id)
+				succid = get_value_map(d["Alchemy_Pot_select_st"..tostring(id)] or 0,id)
 			end
 		end
 	elseif id == 4 then
@@ -126,36 +222,30 @@ local function get_render_sprite(player,id)
 	return {succ = succ,id = succid,sprite = ret}
 end
 
-local function render_item_list(player,id,pos)
+local function render_item_list(player, layout)
 	local d = player:GetData()
-	if d[item.own_key.."list"] == nil then makeitemlist(player,id) end
+	local list = d[item.own_key.."list"] or {}
 	local sl = d["Alchemy_Pot_select_sl"] or 0
-	local column = get_column(player,#d[item.own_key.."list"] + 1)
-	local mxn = math.ceil((#d[item.own_key.."list"] + 1)/column) * column
-	local spos = pos - item.mov_pos * ((column - 1)/2) - item.mov_pos2 * (mxn/column)
-	for ii = 1,mxn do
-		local info = d[item.own_key.."list"][ii] or {id = 0,spritename = "gfx/ui/math/exclude_mark.png",noword = true,}
-		if info.spritename then
-			local s = Sprite()
-			s:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true)
-			s:Play("Idle",true)
-			s:ReplaceSpritesheet(0,info.spritename)
-			s:LoadGraphics()
-			local iii = ii - 1
-			local i = iii % column
-			local j = math.floor(iii/column)
-			local tpos = spos + item.mov_pos * i + item.mov_pos2 * j
+	if sl < 0 then sl = 0 end
+	if sl >= #list then sl = math.max(0, #list - 1) end
+	d["Alchemy_Pot_select_sl"] = sl
+	if not layout then return end
+	local scale = layout.scale or 1
+	local text_scale = text_scale_of(scale)
+	for ii = 1,#list do
+		local info = list[ii]
+		local tpos = grid_layout.cell_pos(layout, ii - 1)
+		if info and info.spritename and tpos then
+			local s = grid_layout.make_icon_sprite(info.spritename)
+			grid_layout.apply_scale(s, scale)
 			s:Render(tpos,Vector(0,0),Vector(0,0))
-			if iii == sl then
-				local s2 = Sprite()
-				s2:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true)
-				s2:Play("Idle",true)
-				s2:ReplaceSpritesheet(0,"gfx/ui/math/catch_mark.png")
-				s2:LoadGraphics()
+			if (ii - 1) == sl then
+				local s2 = grid_layout.make_icon_sprite("gfx/ui/math/catch_mark.png")
+				grid_layout.apply_scale(s2, scale)
 				s2:Render(tpos,Vector(0,0),Vector(0,0))
 			end
 			if info.noword ~= true then
-				gui.draw_ch(tpos + Vector(-8,-16),tostring(info.id),1,1,auxi.AddColor(Color(1,1,1,1),Color(1,1,1,1),1,0,true),true)
+				gui.draw_ch(tpos + Vector(-8,-16) * scale,tostring(info.id),text_scale,1,auxi.AddColor(Color(1,1,1,1),Color(1,1,1,1),1,0,true),true)
 			end
 		end
 	end
@@ -163,28 +253,32 @@ end
 
 local function render_selector(player)
 	local d = player:GetData()
-	local stpos = Isaac.WorldToScreen(player.Position) + item.start_pos
+	local show_candidates = (d.Alchemy_Pot_select_vr or 1) ~= 1
+	if show_candidates and d[item.own_key.."list"] == nil then
+		makeitemlist(player, d.Alchemy_Pot_select_tp or 1)
+	end
+	local row, candidates = alchemy_joint_layout(player, show_candidates)
+	local scale = row.scale or 1
+	local text_scale = text_scale_of(scale)
 	for i = 1,item.limit + 2 do
 		local info = get_render_sprite(player,i)
 		local s = info.sprite
+		local stpos = row.positions[i]
+		grid_layout.apply_scale(s, scale)
 		s:Render(stpos,Vector(0,0),Vector(0,0))
 		if i == d.Alchemy_Pot_select_tp then
-			local s2 = Sprite()
-			s2:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true)
-			s2:Play("Idle",true)
-			s2:ReplaceSpritesheet(0,"gfx/ui/math/catch_mark.png")
-			s2:LoadGraphics()
+			local s2 = grid_layout.make_icon_sprite("gfx/ui/math/catch_mark.png")
+			grid_layout.apply_scale(s2, scale)
 			s2:Render(stpos,Vector(0,0),Vector(0,0))
-			if (d.Alchemy_Pot_select_vr or 1) == 1 then
-			else
-				render_item_list(player,i,stpos)
-			end
 		end
-		if (d["Alchemy_Pot_select_st"..tostring(i)] or 0) ~= 0 then		--Isaac:GetItemConfig():GetCollectible(d["Alchemy_Pot_select_st"..tostring(i)] or 0) 
-			local info = get_value_map(d["Alchemy_Pot_select_st"..tostring(i)],i,true)
-			gui.draw_ch(stpos + Vector(-8,-16),tostring(info),1,1,auxi.AddColor(Color(1,1,1,1),Color(1,1,1,1),1,0,true),true)
+		if (d["Alchemy_Pot_select_st"..tostring(i)] or 0) ~= 0 then
+			local digit = get_value_map(d["Alchemy_Pot_select_st"..tostring(i)],i,true)
+			gui.draw_ch(stpos + Vector(-8,-16) * scale,tostring(digit),text_scale,1,auxi.AddColor(Color(1,1,1,1),Color(1,1,1,1),1,0,true),true)
 		end
-		stpos = stpos + item.mov_pos
+	end
+	-- 候选网格始终画在公式栏之上的独立安全区，公式栏本身不参与滚动
+	if show_candidates then
+		render_item_list(player, candidates)
 	end
 end
 
@@ -194,10 +288,8 @@ local function move(player,dir)
 	if d[item.own_key.."list"] == nil then makeitemlist(player,tp) end
 	local vr = d.Alchemy_Pot_select_vr or 1
 	local sl = d["Alchemy_Pot_select_sl"] or 0
-	local column = get_column(player,#d[item.own_key.."list"] + 1)
-	local raw = math.ceil((#d[item.own_key.."list"] + 1) / column)
-	local i = sl % column
-	local j = math.floor(sl/column)
+	local list = d[item.own_key.."list"]
+	local _, layout = alchemy_joint_layout(player, vr == 2)
 	if tp == 4 then
 		if dir == 9 then
 			local slot = auxi.check_slot_with_item(player,item.entity)
@@ -265,28 +357,21 @@ local function move(player,dir)
 				return -1
 			end
 		elseif vr == 2 then
-			if dir == 5 then
-				i = (i + 1) % column
-			elseif dir == 4 then
-				i = (i + column - 1)% column
-			elseif dir == 7 then
-				j = (j + 1) % raw
-			elseif dir == 6 then
-				j = (j + raw - 1) % raw
+			if dir == 4 or dir == 5 or dir == 6 or dir == 7 then
+				sl = grid_layout.move_index(layout, sl, dir, #list)
 			end
 		end
 	end
 	if dir == 9 then
 		if vr == 2 then
-			d["Alchemy_Pot_select_st"..tostring(tp)] = (d[item.own_key.."list"][sl + 1] or {}).id or 0
+			d["Alchemy_Pot_select_st"..tostring(tp)] = (list[sl + 1] or {}).id or 0
 		end
 		vr = 3 - vr 
 	end
-	--print(dir.." "..tp.." "..vr)
 	makeitemlist(player,tp)
 	d.Alchemy_Pot_select_tp = tp
 	d.Alchemy_Pot_select_vr = vr
-	d["Alchemy_Pot_select_sl"] = i + j * column
+	d["Alchemy_Pot_select_sl"] = sl
 	return 0
 end
 

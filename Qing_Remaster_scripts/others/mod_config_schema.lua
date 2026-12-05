@@ -6,8 +6,8 @@ local save = require("Qing_Remaster_scripts.core.savedata")
 
 local schema = {}
 
-local OWNER_NAME = "Qing_Remaster_scripts.callbacks.rgon_imgui_options_holder"
-local MCM_NAME = "Qing_Remaster_scripts.others.Mod_Config_Menu_holder"
+local _owner_mod
+local _mcm_mod
 
 function schema.language_key()
 	local language = string.lower(tostring((Options and Options.Language) or "en"))
@@ -71,11 +71,20 @@ function schema.choice_label(choice)
 end
 
 local function owner()
-	return package.loaded[OWNER_NAME]
+	return _owner_mod
 end
 
 local function mcm_holder()
-	return package.loaded[MCM_NAME]
+	return _mcm_mod
+end
+
+function schema.bind_modules(owner_mod, mcm_mod)
+	if type(owner_mod) == "table" then
+		_owner_mod = owner_mod
+	end
+	if type(mcm_mod) == "table" then
+		_mcm_mod = mcm_mod
+	end
 end
 
 local function walk(tbl, path)

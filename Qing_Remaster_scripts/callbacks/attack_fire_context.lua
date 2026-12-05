@@ -2,6 +2,8 @@
 -- Adapters Peek() this during POST_FIRE_* / laser init; do not use a single global slot.
 -- No dependency on attack_trigger_holder / adapters (avoid init cycles).
 
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
+
 local M = {
 	own_key = "attack_fire_context_",
 }
@@ -85,14 +87,15 @@ function M.Reset()
 	stack = {}
 end
 
---- Run fn under context; always Pop this frame's token even on error (keeps traceback).
+--- Run fn under context; always Pop this frame's token even on error.
+--- Uses sandbox-safe error_handler (--luadebug optional for traceback).
 function M.With(ctx, fn)
 	local pushed = M.Push(ctx)
 	local token = pushed.token
-	local ok, a, b, c, d = xpcall(fn, debug.traceback)
+	local ok, a, b, c, d = xpcall(fn, dev_env.error_handler)
 	M.Pop(token)
 	if not ok then
-		error(a)
+		error(a, 0)
 	end
 	return a, b, c, d
 end

@@ -7,6 +7,7 @@ local delay_buffer = require("Qing_Remaster_scripts.auxiliary.delay_buffer")
 local slot_render_holder = require("Qing_Remaster_scripts.callbacks.slot_render_holder")
 local gui = require("Qing_Remaster_scripts.auxiliary.gui")
 local ui = require("Qing_Remaster_scripts.auxiliary.ui")
+local grid_layout = require("Qing_Remaster_scripts.auxiliary.selection_grid_layout")
 local selection_holder = require("Qing_Remaster_scripts.others.selection_holder")
 
 local item = {
@@ -16,7 +17,6 @@ local item = {
 	entity = enums.Items.Core_Brooch,
 	own_key = "Item_Core_Brooch_",
 	start_pos = Vector(0,-50),
-	mov_pos = Vector(30,0),
 	dir_time_limit = 20,
 	maxlimit = 3,
 	buffinfo = {
@@ -128,18 +128,25 @@ Function = function(_,player,offset)
 					selected = item.makechoice(player)
 					st.select_root[st.idx] = selected
 				end
-				local stpos = Isaac.WorldToScreen(player.Position) + item.start_pos - ((item.maxlimit - 1)/2) * item.mov_pos
+				local preferred = Isaac.WorldToScreen(player.Position) + item.start_pos - Vector(((item.maxlimit - 1) / 2) * 34, 0)
+				local row = grid_layout.fit_horizontal_row({
+					count = item.maxlimit,
+					preferred_first = preferred,
+				})
+				local scale = row.scale or 1
 				for i = 1,item.maxlimit do
 					local info = item.buffinfo[selected[i] or 1]
-					local s = Sprite() s:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true) s:ReplaceSpritesheet(0,"gfx/ui/status/"..(info.name)..".png") s:LoadGraphics() s:Play("Idle",true)
-					local selected = (i - 1) == (d[item.own_key.."effect"].selected or 0)
-					if not selected then s.Color = Color(1,1,1,1,-0.2,-0.2,-0.2) end
+					local s = grid_layout.make_icon_sprite("gfx/ui/status/"..(info.name)..".png")
+					grid_layout.apply_scale(s, scale)
+					local stpos = row.positions[i]
+					local is_selected = (i - 1) == (d[item.own_key.."effect"].selected or 0)
+					if not is_selected then s.Color = Color(1,1,1,1,-0.2,-0.2,-0.2) end
 					s:Render(stpos,Vector(0,0),Vector(0,0))
-					if selected then
-						local s2 = Sprite() s2:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true) s2:ReplaceSpritesheet(0,"gfx/ui/math/catch_mark.png") s2:LoadGraphics() s2:Play("Idle",true)
+					if is_selected then
+						local s2 = grid_layout.make_icon_sprite("gfx/ui/math/catch_mark.png")
+						grid_layout.apply_scale(s2, scale)
 						s2:Render(stpos,Vector(0,0),Vector(0,0))
 					end
-					stpos = stpos + item.mov_pos
 				end
 			end
 		end

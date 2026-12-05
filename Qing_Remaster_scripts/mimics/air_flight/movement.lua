@@ -171,26 +171,24 @@ end
 local function flourish_log_write(row)
 	if not dev_env.probes_allowed() then return end
 	if not item.enable_flourish_log then return end
+	if not dev_env.file_export_allowed() then return end
 	row.fr = Game():GetFrameCount()
 	local line = flourish_log_encode(row)
+	local paths = {
+		"mods/Qing_remaster/codex_work/logs/air_flourish.jsonl",
+		"../mods/Qing_remaster/codex_work/logs/air_flourish.jsonl",
+	}
+	local mode = item._flourish_log_ready and "a" or "w"
 	pcall(function()
-		if not io or not io.open then return end
-		-- 唯一规范文件；仅两种相对写法（禁止根目录/机器绝对路径兜底）
-		local paths = {
-			"mods/Qing_remaster/codex_work/logs/air_flourish.jsonl",
-			"../mods/Qing_remaster/codex_work/logs/air_flourish.jsonl",
-		}
-		local mode = "a"
-		if not item._flourish_log_ready then
-			mode = "w"
-		end
 		for _, path in ipairs(paths) do
-			local f = io.open(path, mode)
+			local f = select(1, dev_env.safe_io_open(path, mode))
 			if f then
-				f:write(line.."\n")
-				f:close()
-				item._flourish_log_ready = true
-				return
+				local ok_write = f:write(line .. "\n")
+				local ok_close = f:close()
+				if ok_write and ok_close ~= false then
+					item._flourish_log_ready = true
+					return
+				end
 			end
 		end
 	end)
@@ -920,27 +918,25 @@ end
 local function pass_log_write(row)
 	if not dev_env.probes_allowed() then return end
 	if not item.enable_passway_log then return end
+	if not dev_env.file_export_allowed() then return end
 	row.fr = Game():GetFrameCount()
 	local line = pass_log_encode(row)
+	local paths = {
+		"mods/Qing_remaster/codex_work/logs/air_passway.jsonl",
+		"../mods/Qing_remaster/codex_work/logs/air_passway.jsonl",
+	}
+	local mode = item._passway_log_ready and "a" or "w"
 	pcall(function()
-		if not io or not io.open then return end
-		-- 唯一规范文件；仅两种相对写法（禁止根目录/机器绝对路径兜底）
-		local paths = {
-			"mods/Qing_remaster/codex_work/logs/air_passway.jsonl",
-			"../mods/Qing_remaster/codex_work/logs/air_passway.jsonl",
-		}
-		local mode = "a"
-		if not item._passway_log_ready then
-			mode = "w"
-		end
 		for _, path in ipairs(paths) do
-			local f = io.open(path, mode)
+			local f = select(1, dev_env.safe_io_open(path, mode))
 			if f then
-				f:write(line.."\n")
-				f:close()
-				item._passway_log_path = path
-				item._passway_log_ready = true
-				return
+				local ok_write = f:write(line .. "\n")
+				local ok_close = f:close()
+				if ok_write and ok_close ~= false then
+					item._passway_log_path = path
+					item._passway_log_ready = true
+					return
+				end
 			end
 		end
 	end)

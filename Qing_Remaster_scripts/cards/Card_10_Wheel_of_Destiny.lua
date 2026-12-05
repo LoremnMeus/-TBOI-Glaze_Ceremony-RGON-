@@ -8,6 +8,7 @@ local delay_buffer = require("Qing_Remaster_scripts.auxiliary.delay_buffer")
 local option_index_holder = require("Qing_Remaster_scripts.others.Option_Index_holder")
 local gui = require("Qing_Remaster_scripts.auxiliary.gui")
 local ui = require("Qing_Remaster_scripts.auxiliary.ui")
+local grid_layout = require("Qing_Remaster_scripts.auxiliary.selection_grid_layout")
 local selection_holder = require("Qing_Remaster_scripts.others.selection_holder")
 local consistance_holder = require("Qing_Remaster_scripts.others.Consistance_holder")
 local unique_holder = require("Qing_Remaster_scripts.others.Unique_holder")
@@ -24,17 +25,20 @@ local item = {
 		4,5,6,7,9,11,
 	},
 	dir_time_limit = 20,
-	start_pos = Vector(0,-30),
-	mov_pos = Vector(30,0),
-	mov_pos2 = Vector(0,30),
+	-- 公共布局把 preferred_anchor 当作末行中心；原版 start_pos 是末行下方基准并再上移一行间距
+	start_pos = Vector(0,-64),
 }
 
-local function get_column(player,number)
-	local ret = math.max(3,math.ceil(math.sqrt(number)))
-	local delpos = Isaac.WorldToScreen(player.Position) + item.start_pos - item.mov_pos2 * 0.5 	--ui.GetScreenSize()
-	local mxn = math.max(1,math.ceil(delpos.Y / 32))
-	ret = math.max(math.ceil(number / mxn),ret)
-	return ret
+local function layout_for(player)
+	local d = player:GetData()
+	local list = d[item.own_key.."list"] or {}
+	local count = #list
+	local preferred = Isaac.WorldToScreen(player.Position) + item.start_pos
+	return grid_layout.compute({
+		count = count,
+		preferred_anchor = preferred,
+		selected_index = d[item.own_key.."select"] or 0,
+	})
 end
 
 table.insert(item.myToCall,#item.myToCall + 1,{CallBack = enums.Callbacks.PRE_GAME_STARTED, params = nil,
@@ -101,12 +105,7 @@ end,
 })
 
 local function make_selector_sprite(spritename)
-	local sprite = Sprite()
-	sprite:Load("gfx/mimics/Alchemy_Pot/alchemy_pot_item.anm2",true)
-	sprite:Play("Idle",true)
-	sprite:ReplaceSpritesheet(0,spritename)
-	sprite:LoadGraphics()
-	return sprite
+	return grid_layout.make_icon_sprite(spritename)
 end
 
 local function clear_selector_cache(player)
@@ -114,6 +113,7 @@ local function clear_selector_cache(player)
 	d[item.own_key.."list"] = nil
 	d[item.own_key.."exclude_sprite"] = nil
 	d[item.own_key.."select_sprite"] = nil
+	d[item.own_key.."layout"] = nil
 end
 
 local function makeitemlist(player)
@@ -121,6 +121,7 @@ local function makeitemlist(player)
 	d[item.own_key.."list"] = {}
 	d[item.own_key.."exclude_sprite"] = make_selector_sprite("gfx/ui/math/exclude_mark.png")
 	d[item.own_key.."select_sprite"] = make_selector_sprite("gfx/ui/math/catch_mark.png")
+	d[item.own_key.."layout"] = nil
 	local config = Isaac:GetItemConfig()
 	local sz = config:GetCollectibles().Size
 	for i = 1,sz do
@@ -133,27 +134,36 @@ local function makeitemlist(player)
 			end
 		end
 	end
+	-- 仅保留一个实际取消选项
+	table.insert(d[item.own_key.."list"], {
+		id = 0,
+		spritename = "gfx/ui/math/exclude_mark.png",
+		sprite = d[item.own_key.."exclude_sprite"],
+		is_cancel = true,
+	})
 end
 
 local function render_selector(player)
 	local d = player:GetData()
-	local stpos = Isaac.WorldToScreen(player.Position) + item.start_pos
 	if d[item.own_key.."list"] == nil then makeitemlist(player) end
+	local list = d[item.own_key.."list"]
 	local sl = d[item.own_key.."select"] or 0
-	local column = get_column(player,#d[item.own_key.."list"] + 1)
-	local mxn = math.ceil((#d[item.own_key.."list"] + 1)/column) * column
-	local spos = Isaac.WorldToScreen(player.Position) + item.start_pos - item.mov_pos * ((column - 1)/2) - item.mov_pos2 * (mxn/column)
-	for ii = 1,mxn do
-		local info = d[item.own_key.."list"][ii] or {id = 0,sprite = d[item.own_key.."exclude_sprite"],}
-		if info.sprite then
+	if sl < 0 then sl = 0 end
+	if sl >= #list then sl = math.max(0, #list - 1) end
+	d[item.own_key.."select"] = sl
+	local layout = layout_for(player)
+	d[item.own_key.."layout"] = layout
+	local scale = layout.scale or 1
+	for ii = 1,#list do
+		local info = list[ii]
+		local tpos = grid_layout.cell_pos(layout, ii - 1)
+		if info and info.sprite and tpos then
 			local s = info.sprite
-			local iii = ii - 1
-			local i = iii % column
-			local j = math.floor(iii/column)
-			local tpos = spos + item.mov_pos * i + item.mov_pos2 * j
+			grid_layout.apply_scale(s, scale)
 			s:Render(tpos,Vector(0,0),Vector(0,0))
-			if iii == sl then
+			if (ii - 1) == sl then
 				local s2 = d[item.own_key.."select_sprite"]
+				grid_layout.apply_scale(s2, scale)
 				s2:Render(tpos,Vector(0,0),Vector(0,0))
 			end
 		end
@@ -162,21 +172,10 @@ end
 
 local function move(player,dir)
 	local d = player:GetData()
-	local column = get_column(player,#d[item.own_key.."list"] + 1)
-	local raw = math.ceil((#d[item.own_key.."list"] + 1) / column)
-	local sl = d[item.own_key.."select"] or 0
-	local i = sl % column
-	local j = math.floor(sl/column)
-	if dir == 5 then
-		i = (i + 1) % column
-	elseif dir == 4 then
-		i = (i + column - 1)% column
-	elseif dir == 7 then
-		j = (j + 1) % raw
-	elseif dir == 6 then
-		j = (j + raw - 1) % raw
-	end
-	d[item.own_key.."select"] = i + j * column
+	if d[item.own_key.."list"] == nil then makeitemlist(player) end
+	local layout = layout_for(player)
+	d[item.own_key.."layout"] = layout
+	d[item.own_key.."select"] = grid_layout.move_index(layout, d[item.own_key.."select"] or 0, dir, #d[item.own_key.."list"])
 	return 0
 end
 
@@ -335,15 +334,12 @@ Function = function(_,cardtype,player,useFlags)
 			selection_holder.check_and_try_select(player,item.own_key)
 			d[item.own_key.."effect"] = true
 			makeitemlist(player)
+			d[item.own_key.."select"] = 0
 			local ctrlid = player.ControllerIndex
-			local dir = nil
-			for u,i in pairs(item.button_list) do
-				if (Input.IsActionTriggered(i,ctrlid) or Input.IsActionPressed(i,ctrlid)) then
-					dir = i
-				end
-			end
 			save.elses[item.own_key.."last_open_dir"] = save.elses[item.own_key.."last_open_dir"] or {}
-			save.elses[item.own_key.."last_open_dir"][ctrlid] = dir		--白卡
+			save.elses[item.own_key.."last_open_dir_counter"] = save.elses[item.own_key.."last_open_dir_counter"] or {}
+			-- 打开时预置射击键，避免仍按着射击被当成确认
+			save.elses[item.own_key.."last_open_dir"][ctrlid] = 9
 			save.elses[item.own_key.."last_open_dir_counter"][ctrlid] = 0
 		end			
 		if d.tarot_cloth_used and d.tarot_cloth_used == cardtype then

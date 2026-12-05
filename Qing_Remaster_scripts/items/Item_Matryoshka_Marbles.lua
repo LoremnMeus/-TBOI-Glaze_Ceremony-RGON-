@@ -5,6 +5,7 @@ local registry = require("Qing_Remaster_scripts.callbacks.attack_registry")
 local classifier = require("Qing_Remaster_scripts.callbacks.attack_source_classifier")
 local fire_context = require("Qing_Remaster_scripts.callbacks.attack_fire_context")
 local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local item = {
 	ToCall = {},
@@ -52,10 +53,9 @@ local function vec_xy(v)
 end
 
 local function probe_on()
-	local env = require("Qing_Remaster_scripts.core.dev_environment")
-	if not env.probes_allowed() then return false end
+	if not dev_env.probes_allowed() then return false end
 	if split_probe == nil then
-		split_probe = env.require_probe("Qing_Remaster_scripts.debug.matryoshka_marbles_split_probe") or false
+		split_probe = dev_env.require_probe("Qing_Remaster_scripts.debug.matryoshka_marbles_split_probe") or false
 	end
 	return split_probe and split_probe.is_enabled and split_probe.is_enabled() or false
 end
@@ -75,7 +75,7 @@ local function probe_call(fn, ...)
 	local args = {...}
 	local ok, a, b, c, d = xpcall(function()
 		return fn(table.unpack(args, 1, argc))
-	end, debug.traceback)
+	end, dev_env.error_handler)
 	if ok then return a, b, c, d end
 	report_probe_error(a)
 	return nil

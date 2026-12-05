@@ -204,6 +204,11 @@ enums.Items = {
 	
 	Reversal_Film = Isaac.GetItemIdByName("Reversal Film"),
 	Bewitching_Moon = Isaac.GetItemIdByName("Bewitching Moon"),
+	The_Witness = Isaac.GetItemIdByName("The Witness"),
+	Deadwood_of_Stillrite = Isaac.GetItemIdByName("Deadwood of Stillrite"),
+	Snapped_Twig = Isaac.GetItemIdByName("Snapped Twig"),
+	Minimal_Mushroom = Isaac.GetItemIdByName("Minimal Mushroom"),
+	Escaped_Process = Isaac.GetItemIdByName("Escaped Process"),
 }
 
 enums.Trinkets = {
@@ -494,6 +499,8 @@ enums.Familiars = {
 	Abiogenesis = Isaac.GetEntityVariantByName("Abiogenesis"),
 	Regenesis = Isaac.GetEntityVariantByName("Regenesis Baby"),
 	Bewitching_Moon = Isaac.GetEntityVariantByName("Bewitching Moon"),
+	The_Witness = Isaac.GetEntityVariantByName("The Witness"),
+	Escaped_Process = Isaac.GetEntityVariantByName("Escaped Process Familiar"),
 }
 
 enums.Enemies = {
@@ -537,6 +544,8 @@ enums.Entities = {
 	Brimstream = Isaac.GetEntityVariantByName("Brimstream"),
 	little_duck = Isaac.GetEntityVariantByName("littleduck"),
 	Gold_Rush_Rat = Isaac.GetEntityVariantByName("Gold Rush Rat"),
+	Minimal_Micro = Isaac.GetEntityVariantByName("Minimal Micro"),
+	Minimal_Micro_Part = Isaac.GetEntityVariantByName("Minimal Micro Part"),
 	Tiandian = Isaac.GetEntityVariantByName("Tiandian"),
 	trans_field_door = Isaac.GetEntityVariantByName("trans field door"),
 	Harmony = Isaac.GetEntityVariantByName("Harmony"),
@@ -573,6 +582,7 @@ enums.Entities = {
 	Art_Effect = Isaac.GetEntityVariantByName("Art Effect"),
 	Matryoshka_Marble_Visual = Isaac.GetEntityVariantByName("Matryoshka Marble Visual"),
 	Death_Field_Proxy = Isaac.GetEntityVariantByName("Death Field Proxy"),
+	Tzolkin_Option_Phantom = Isaac.GetEntityVariantByName("Tzolkin Option Phantom"),
 	Player_Visual_Proxy = Isaac.GetEntityVariantByName("Player Visual Proxy"),
 	Floraine_Temp_Piece = Isaac.GetEntityVariantByName("Floraine Temp Piece"),
 	Floraine_Matte_Piece = Isaac.GetEntityVariantByName("Floraine Matte Piece"),

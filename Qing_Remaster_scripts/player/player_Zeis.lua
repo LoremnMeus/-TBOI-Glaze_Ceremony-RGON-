@@ -787,18 +787,20 @@ local function dc_append_log(row)
 	local line = dc_encode_row(row)
 	Isaac.DebugString("[Qing Zeis DC] "..line)
 	print("[Qing Zeis DC] "..line)
+	if not dev_env.file_export_allowed() then return end
+	local paths = {
+		"mods/Qing_remaster/codex_work/logs/zeis_dc_rooms.jsonl",
+		"../mods/Qing_remaster/codex_work/logs/zeis_dc_rooms.jsonl",
+	}
 	pcall(function()
-		if not io or not io.open then return end
-		local paths = {
-			"mods/Qing_remaster/codex_work/logs/zeis_dc_rooms.jsonl",
-			"../mods/Qing_remaster/codex_work/logs/zeis_dc_rooms.jsonl",
-		}
-		for _,path in ipairs(paths) do
-			local ok,f = pcall(io.open,path,"a")
-			if ok and f then
-				f:write(line.."\n")
-				f:close()
-				return
+		for _, path in ipairs(paths) do
+			local f = select(1, dev_env.safe_io_open(path, "a"))
+			if f then
+				local ok_write = f:write(line .. "\n")
+				local ok_close = f:close()
+				if ok_write and ok_close ~= false then
+					return
+				end
 			end
 		end
 	end)

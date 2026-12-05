@@ -2541,14 +2541,16 @@ function item.probe_orbit_params()
 		"../mods/Qing_remaster/codex_work/logs/orbital_batch1_probe.txt",
 	}
 	local written = nil
-	for _, path in ipairs(paths) do
-		local ok, f = pcall(io.open, path, "w")
-		if ok and f then
-			f:write(item._last_orbit_probe)
-			f:write("\n")
-			f:close()
-			written = path
-			break
+	if dev_env.file_export_allowed and dev_env.file_export_allowed() then
+		for _, path in ipairs(paths) do
+			local f = select(1, dev_env.safe_io_open(path, "w"))
+			if f then
+				f:write(item._last_orbit_probe)
+				f:write("\n")
+				f:close()
+				written = path
+				break
+			end
 		end
 	end
 	if written then

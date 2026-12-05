@@ -88,14 +88,6 @@ function item.fire_Ev_I_tear(q,pos,vel,player)
 	return q
 end
 
-local function sample_shot_dir(event)
-	local dir = event and event.direction
-	if dir and dir:Length() > 0.01 then return dir end
-	local ent = event and event.member
-	if ent and ent.Velocity and ent.Velocity:Length() > 0.01 then return ent.Velocity end
-	return Vector(1, 0)
-end
-
 local function inherit_conversion_opts(event, ent, reason)
 	if event and event.attack then
 		return {
@@ -146,17 +138,34 @@ Function = function(_, event)
 		end
 		return
 	end
-	-- Non-tear sample: FireTear inherit so death burst can resolve parent Attack.
-	local tdir = sample_shot_dir(event):Normalized() * player.ShotSpeed * 10
-	local q = attack_holder.FireTear(
-		player,
-		event.position or ent.Position,
-		tdir,
-		inherit_conversion_opts(event, ent, "evil_intervention_conversion")
-	)
-	if q then
-		item.fire_Ev_I_tear(q, nil, nil, player)
+	-- Non-tear sample: Aim Context for laser/brim/knife; FireTear inherit for death burst.
+	-- Probability already passed above — pending wait must not re-roll.
+	local classifier = attack_holder.classifier
+	local aim = classifier.GetAttackAimContext(source, attack, event)
+	local speed = (player.ShotSpeed or 1) * 10
+	local function launch(pos, dir)
+		if not dir or not pos then return end
+		if not player or not player:Exists() then return end
+		local q = attack_holder.FireTear(
+			player,
+			pos,
+			dir:Normalized() * speed,
+			inherit_conversion_opts(event, ent, "evil_intervention_conversion")
+		)
+		if q then
+			item.fire_Ev_I_tear(q, nil, nil, player)
+		end
 	end
+	if aim and aim.state == "pending" then
+		attack_holder.WhenAttackDirectionReady(attack, function(atk, dir, state)
+			if state ~= "resolved" or not dir then return end
+			local pos = (aim and aim.position) or (atk and atk.position) or ent.Position or player.Position
+			launch(pos, dir)
+		end)
+		return
+	end
+	if not aim or aim.state == "unavailable" or not aim.direction then return end
+	launch(aim.position or event.position or ent.Position, aim.direction)
 end,
 })
 table.insert(item.ToCall,#item.ToCall + 1,{CallBack = ModCallbacks.MC_POST_TEAR_UPDATE, params = nil,

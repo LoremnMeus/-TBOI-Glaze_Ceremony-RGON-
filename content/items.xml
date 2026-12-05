@@ -520,7 +520,7 @@
 	gfx="collectibles_Exoneration_Certificate.png" quality="4" craftquality="4" tags="" maxcharges="0"
 	/>
 	<passive name="Ketu" description="Stars follow their courses" id="180"
-	gfx="collectibles_Ketu.png" quality="4" craftquality="4" tags="summonable offensive" cache="all"
+	gfx="collectibles_Ketu.png" quality="3" craftquality="4" tags="summonable offensive" cache="all"
 	/>
 	<passive name="Rahu" description="The shadow that swallows stars" id="181"
 	gfx="collectibles_Rahu.png" quality="3" craftquality="3" tags="offensive summonable" cache="all"
@@ -529,10 +529,10 @@
 	gfx="collectibles_Thorn_Flower_Crown.png" quality="3" craftquality="3" tags="summonable offensive"
 	/>
 	<passive name="Alien Savior" description="They heard you" id="183"
-	gfx="collectibles_Alien_Savior.png" quality="2" craftquality="2" tags="summonable offensive"
+	gfx="collectibles_Alien_Savior.png" quality="3" craftquality="2" tags="summonable offensive"
 	/>
 	<passive name="Strawberry Cake Pie" description="One more slice!" id="184"
-	gfx="collectibles_Cake_Berry.png" quality="2" craftquality="2" tags="offensive summonable" maxhearts="2" hearts="2"
+	gfx="collectibles_Cake_Berry.png" quality="3" craftquality="2" tags="offensive summonable" maxhearts="2" hearts="2"
 	/>
 	<passive name="Rooted Demon" description="Deep into the soil" id="185"
 	gfx="collectibles_Rooted_Demon.png" quality="3" craftquality="3" tags="offensive devil"
@@ -551,6 +551,24 @@
 	/>
 	<active name="Golden Compass" description="May your path be bright" id="190"
 	gfx="collectibles_Golden_Compass.png" quality="4" craftquality="4" maxcharges="0" tags="nogreed"
+	/>
+	<familiar name="The Witness" description="In plain sight" id="191"
+	gfx="collectibles_Witness.png" quality="1" craftquality="1" cache="familiars" tags="summonable"
+	/>
+	<passive name="Deadwood of Stillrite" description="Hew down the tree! Cut off his branches!" id="192"
+	gfx="collectibles_Deadwood_of_Stillrite.png" quality="0" craftquality="0"
+	cache="speed firedelay damage range shotspeed luck" tags="summonable"
+	/>
+	<passive name="Snapped Twig" description="That it will sprout again" id="193"
+	gfx="collectibles_Snapped_Twig.png" quality="1" craftquality="1"
+	cache="speed firedelay damage range shotspeed luck" tags="summonable"
+	/>
+	<active name="Minimal Mushroom" description="See how small" id="194"
+	gfx="collectibles_Minimal_mush.png" quality="3" craftquality="3" maxcharges="6" tags="mushroom"
+	cache="size" hidden="true"
+	/>
+	<passive name="Escaped Process" description="You weren't supposed to find this" id="195"
+	gfx="collectibles_Escaped_Process.png" quality="2" craftquality="2" cache="familiars" tags="summonable"
 	/>
 
 

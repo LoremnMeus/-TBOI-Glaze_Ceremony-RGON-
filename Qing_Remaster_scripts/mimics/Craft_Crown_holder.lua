@@ -19,14 +19,17 @@ local ANIM_DIM = "FloatNoGlow"
 -- 双冠时的额外屏幕间距（anm2 内已有约 -30 的头顶偏移）
 local STACK_SCREEN_Y = -10
 
-local function get_air_mod()
-	return package.loaded["Qing_Remaster_scripts.items.Item_Air_Flight"]
-		or require("Qing_Remaster_scripts.items.Item_Air_Flight")
+local air_mod
+local dyn_mod
+function item.bind_modules(air, dyn)
+	if type(air) == "table" then air_mod = air end
+	if type(dyn) == "table" then dyn_mod = dyn end
 end
-
+local function get_air_mod()
+	return air_mod
+end
 local function get_dyn()
-	return package.loaded["Qing_Remaster_scripts.others.craft_dynamic_stats"]
-		or require("Qing_Remaster_scripts.others.craft_dynamic_stats")
+	return dyn_mod
 end
 
 local function render_interp_frac()

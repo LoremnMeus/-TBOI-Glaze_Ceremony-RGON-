@@ -8,6 +8,7 @@ local lifetime = require("Qing_Remaster_scripts.others.Entity_lifetime_holder")
 local essm_suite = require("Qing_Remaster_scripts.debug.consistance_test_lab_essm")
 local unique_suite = require("Qing_Remaster_scripts.debug.consistance_test_lab_unique")
 local unique_holder = require("Qing_Remaster_scripts.others.Unique_holder")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local lab = {
 	pre_ToCall = {},
@@ -1928,6 +1929,11 @@ end
 
 function lab.export_report_to_file()
 	-- 文件默认 append：只写入尚未导出的新 entries
+	if not dev_env.file_export_allowed() then
+		runner.last_export_error = "file export disabled"
+		runner.last_export_note = runner.last_export_error
+		return false, runner.last_export_error
+	end
 	local from = (runner.exported_result_count or 0) + 1
 	if from > #runner.results then
 		runner.last_export_note = "nothing new to append (history=" .. tostring(#runner.results) .. ")"
@@ -1940,8 +1946,8 @@ function lab.export_report_to_file()
 	runner.last_export_error = nil
 	runner.last_export_path = nil
 	for _, path in ipairs(export_paths()) do
-		local ok_open, f = pcall(io.open, path, "a")
-		if ok_open and f then
+		local f = select(1, dev_env.safe_io_open(path, "a"))
+		if f then
 			f:write(text)
 			f:close()
 			runner.exported_result_count = #runner.results
@@ -1962,9 +1968,13 @@ function lab.clear_report_history(also_truncate_file)
 	runner.suite_start_index = nil
 	runner.last_export_error = nil
 	if also_truncate_file ~= false then
+		if not dev_env.file_export_allowed() then
+			runner.last_export_note = "cleared memory history (file export disabled)"
+			return true
+		end
 		for _, path in ipairs(export_paths()) do
-			local ok_open, f = pcall(io.open, path, "w")
-			if ok_open and f then
+			local f = select(1, dev_env.safe_io_open(path, "w"))
+			if f then
 				f:write("")
 				f:close()
 				runner.last_export_path = path

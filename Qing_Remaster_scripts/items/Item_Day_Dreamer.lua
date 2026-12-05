@@ -20,8 +20,8 @@ local item = {
 	limit2 = 60 * 60,
 	description = {
 		[CollectibleType.COLLECTIBLE_DREAM_CATCHER] = {desc = "进入可自由探索的梦境，靠近想要的道具后按 {{ButtonRT}} 结束并带回#未选中就结束则本层空手醒来",},
-		[CollectibleType.COLLECTIBLE_PJS] = {desc = "大幅加快入睡速度，并允许按 {{ButtonRT}} 提前结束梦境",},
-		[CollectibleType.COLLECTIBLE_BLANKET] = {desc = "候选刷新等待减半，并允许按 {{ButtonRT}} 提前结束梦境",},
+		[CollectibleType.COLLECTIBLE_PJS] = {desc = "大幅加快入睡速度",},
+		[CollectibleType.COLLECTIBLE_BLANKET] = {desc = "候选刷新等待减半",},
 	},
 	banish_button = {
 		[0] = true,
@@ -303,7 +303,7 @@ Function = function(_,player)
 		local fr = s:GetFrame()
 		fr = math.min(fr,math.floor(d[item.own_key.."effect"]["c1"]/2))
 		s:SetFrame("DeathTeleport",fr)
-		if d[item.own_key.."effect"]["c1"] >= item.limit2 or ((Input.IsActionTriggered(11,ctrlid) or Input.IsActionPressed(11,ctrlid)) and (auxi.has_have_coll(player,CollectibleType.COLLECTIBLE_PJS) or auxi.has_have_coll(player,CollectibleType.COLLECTIBLE_BLANKET))) then
+		if d[item.own_key.."effect"]["c1"] >= item.limit2 or (Input.IsActionTriggered(11,ctrlid) or Input.IsActionPressed(11,ctrlid)) then
 			d[item.own_key.."effect2"] = {}
 			d[item.own_key.."effect2"]["id"] = d[item.own_key.."effect"]["buff"]
 			d[item.own_key.."effect2"]["c1"] = fr

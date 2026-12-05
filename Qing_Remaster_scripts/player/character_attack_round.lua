@@ -5,6 +5,7 @@
 -- Persistent Attack = multi-frame logical action; NOT in open_cohorts; caller SealAttack
 local attack_holder = require("Qing_Remaster_scripts.callbacks.attack_trigger_holder")
 local CharacterAttackCompat = require("Qing_Remaster_scripts.player.character_attack_compat")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local M = {}
 
@@ -109,10 +110,10 @@ end
 --- Run fn under a player Attack round (inherit context). Always finishes token.
 function M.with_player_round(player, family, opts, fn)
 	local token, attack = M.begin_player_round(player, family, opts)
-	local ok, a, b, c, d = xpcall(fn, debug.traceback, attack)
+	local ok, a, b, c, d = xpcall(fn, dev_env.error_handler, attack)
 	M.finish(token)
 	if not ok then
-		error(a)
+		error(a, 0)
 	end
 	return a, b, c, d
 end
@@ -123,10 +124,10 @@ function M.with_untracked(reason, fn)
 		mode = "untracked",
 		reason = reason or "character_untracked",
 	})
-	local ok, a, b, c, d = xpcall(fn, debug.traceback)
+	local ok, a, b, c, d = xpcall(fn, dev_env.error_handler)
 	attack_holder.PopFireContext(pushed.token)
 	if not ok then
-		error(a)
+		error(a, 0)
 	end
 	return a, b, c, d
 end
@@ -144,10 +145,10 @@ function M.with_inherit_attack(attack, opts, fn)
 		role = opts.role or "derived",
 		reason = opts.reason or "character_inherit",
 	})
-	local ok, a, b, c, d = xpcall(fn, debug.traceback)
+	local ok, a, b, c, d = xpcall(fn, dev_env.error_handler)
 	attack_holder.PopFireContext(pushed.token)
 	if not ok then
-		error(a)
+		error(a, 0)
 	end
 	return a, b, c, d
 end

@@ -27,6 +27,7 @@ local attack_holder = require("Qing_Remaster_scripts.callbacks.attack_trigger_ho
 local Familiar_Control_Selector = require("Qing_Remaster_scripts.mimics.Familiar_Control_Selector")
 local CharacterAttackCompat = require("Qing_Remaster_scripts.player.character_attack_compat")
 local CharRound = require("Qing_Remaster_scripts.player.character_attack_round")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local item = {
 	pre_ToCall = {},
@@ -1362,7 +1363,8 @@ function item.anna_attack(player,ent,pos,einfo,params)
 	-- 巧克力豆奶的命中范围随蓄力增长；动画 SpriteScale 仍不参与判定。
 	local weapon_range_mul = (params.rangerate or 1) * (einfo.range_mul or 1)
 	local impact_scale_mul = weapon_range_mul
-	local range_probe = package.loaded["Qing_Remaster_scripts.debug.anna_attack_range_probe"]
+	local env = dev_env
+	local range_probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.anna_attack_range_probe")
 	local probe_on = range_probe and range_probe.is_enabled and range_probe.is_enabled()
 	local tuning = probe_on and range_probe.get_tuning and range_probe.get_tuning() or nil
 	local hit_base_size = tuning and tuning.hit_base_size or 50

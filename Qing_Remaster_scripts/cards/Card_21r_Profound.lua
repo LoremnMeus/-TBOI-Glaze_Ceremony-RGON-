@@ -12,6 +12,7 @@ local hidden_rooms = require("Qing_Remaster_scripts.callbacks.hidden_room_holder
 local item_displaying_holder = require("Qing_Remaster_scripts.callbacks.item_displaying_holder")
 local grid_door = require("Qing_Remaster_scripts.grids.grid_doors")
 local card_01_wizard = require("Qing_Remaster_scripts.cards.Card_01_Wizard")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local item = {
 	pre_ToCall = {},
@@ -154,7 +155,8 @@ end
 
 function item.get_probe_tuning()
 	-- 禁止 require 探针；仅在已由 require_probe 加载时读取
-	local probe = package.loaded["Qing_Remaster_scripts.debug.profound_heartbeat_probe"]
+	local env = dev_env
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.profound_heartbeat_probe")
 	if type(probe) == "table" and probe.is_enabled and probe.is_enabled() and probe.get_tuning then
 		return probe.get_tuning()
 	end
@@ -639,7 +641,8 @@ Function = function(_)
 	local passed_vol, effective_sfx, target_final, expected_final, raw_sfx, should_play =
 		item.get_sfx_volume_compensation(nav.target_final)
 
-	local probe = package.loaded["Qing_Remaster_scripts.debug.profound_heartbeat_probe"]
+	local env = dev_env
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.profound_heartbeat_probe")
 	if type(probe) == "table" and probe.is_enabled and probe.is_enabled() then
 		if probe.update_nav then
 			probe.update_nav({

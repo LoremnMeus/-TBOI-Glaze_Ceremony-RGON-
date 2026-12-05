@@ -7,6 +7,7 @@ local runtime = require("Qing_Remaster_scripts.threads.stone.stone_runtime")
 local route = require("Qing_Remaster_scripts.threads.stone.stone_route")
 local sound_tracker = require("Qing_Remaster_scripts.auxiliary.sound_tracker")
 local occ = require("Qing_Remaster_scripts.threads.stone.stone_giant_pawn_occlusion")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local origin = {}
 
@@ -1392,9 +1393,10 @@ function origin.update_npc(npc)
 			r.trigger.pawn_final_broken = true
 		end
 		do
-			local probe = package.loaded["Qing_Remaster_scripts.debug.stone_render_probe"]
+			local env = dev_env
+			local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.stone_render_probe")
 			if probe and probe.is_enabled and probe.is_enabled() and probe.sample_burial then
-				probe.sample_burial("npc_update", npc)
+				pcall(probe.sample_burial, "npc_update", npc)
 			end
 		end
 		return
@@ -1418,9 +1420,10 @@ function origin.update_npc(npc)
 
 	-- Optional burial timeline sample (only if probe already loaded + enabled).
 	do
-		local probe = package.loaded["Qing_Remaster_scripts.debug.stone_render_probe"]
+		local env = dev_env
+		local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.stone_render_probe")
 		if probe and probe.is_enabled and probe.is_enabled() and probe.sample_burial then
-			probe.sample_burial("npc_update", npc)
+			pcall(probe.sample_burial, "npc_update", npc)
 		end
 	end
 end
@@ -1481,7 +1484,8 @@ end
 
 function origin.burial_probe_text()
 	-- Prefer full timeline from stone_render_probe when armed.
-	local probe = package.loaded["Qing_Remaster_scripts.debug.stone_render_probe"]
+	local env = dev_env
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.stone_render_probe")
 	if probe and probe.is_enabled and probe.is_enabled() and probe.get_summary then
 		return probe.get_summary()
 	end

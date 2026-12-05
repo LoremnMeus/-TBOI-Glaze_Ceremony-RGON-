@@ -1155,31 +1155,38 @@ local function wall_probe_write(row)
 	if not item.wall_probe_enabled then return end
 	local line = wall_probe_encode(row)
 	item.wall_probe_last = line
-	local ok_write, err = pcall(function()
-		if not io or not io.open then error("no io") end
-		local paths = {
-			"mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
-			"../mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
-		}
-		local mode = item._wall_probe_ready and "a" or "w"
-		local last_err = "open failed"
+	if not dev_env.file_export_allowed() then
+		item.wall_probe_last_err = "file export disabled"
+		return
+	end
+	local paths = {
+		"mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
+		"../mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
+	}
+	local mode = item._wall_probe_ready and "a" or "w"
+	local last_err = "open failed"
+	local ok_all, err_all = pcall(function()
 		for i = 1, #paths do
-			local f = io.open(paths[i], mode)
+			local f = select(1, dev_env.safe_io_open(paths[i], mode))
 			if f then
-				f:write(line.."\n")
-				f:close()
-				item._wall_probe_ready = true
-				item.wall_probe_count = (item.wall_probe_count or 0) + 1
-				item.wall_probe_last_path = paths[i]
-				item.wall_probe_last_err = ""
-				return
+				local ok_write = f:write(line .. "\n")
+				local ok_close = f:close()
+				if ok_write and ok_close ~= false then
+					item._wall_probe_ready = true
+					item.wall_probe_count = (item.wall_probe_count or 0) + 1
+					item.wall_probe_last_path = paths[i]
+					item.wall_probe_last_err = ""
+					return true
+				end
 			end
 			last_err = paths[i]
 		end
-		error(last_err)
+		return false
 	end)
-	if not ok_write then
-		item.wall_probe_last_err = tostring(err or "write failed")
+	if not ok_all then
+		item.wall_probe_last_err = tostring(err_all or "write failed")
+	elseif err_all ~= true then
+		item.wall_probe_last_err = tostring(last_err)
 	end
 end
 
@@ -1883,18 +1890,20 @@ function item.clear_wall_probe()
 	item.wall_probe_last_err = ""
 	item._wall_probe_ready = false
 	if not dev_env.probes_allowed() then return end
+	if not dev_env.file_export_allowed() then return end
+	local paths = {
+		"mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
+		"../mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
+	}
 	pcall(function()
-		if not io or not io.open then return end
-		local paths = {
-			"mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
-			"../mods/Qing_remaster/codex_work/logs/seeker_wall_probe.jsonl",
-		}
 		for i = 1, #paths do
-			local f = io.open(paths[i], "w")
+			local f = select(1, dev_env.safe_io_open(paths[i], "w"))
 			if f then
-				f:close()
-				item.wall_probe_last_path = paths[i]
-				return
+				local ok_close = f:close()
+				if ok_close ~= false then
+					item.wall_probe_last_path = paths[i]
+					return
+				end
 			end
 		end
 	end)

@@ -6,21 +6,22 @@ local price_holder = require("Qing_Remaster_scripts.callbacks.price_holder")
 local consistance_holder = require("Qing_Remaster_scripts.others.Consistance_holder")
 local unique_holder = require("Qing_Remaster_scripts.others.Unique_holder")
 local gen_audit = require("Qing_Remaster_scripts.others.Generation_audit_holder")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local EMPRESS_AUDIT_OWNER = "Empress"
 local QUESTION_SHEET = "gfx/items/collectibles/to_be_question_mark.png"
 local EMPRESS_PROBE_PATH = "Qing_Remaster_scripts.debug.empress_d6_timeline_probe"
 
---- 只读挂钩：仅 package.loaded，禁止 require 探针。
+--- 只读挂钩：仅 get_loaded_probe，禁止 require 探针。
 local function empress_probe_obs(kind, ent, extra)
-	local probe = package.loaded[EMPRESS_PROBE_PATH]
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe(EMPRESS_PROBE_PATH)
 	if type(probe) == "table" and probe.observe_empress then
 		pcall(probe.observe_empress, kind, ent, extra)
 	end
 end
 
 local function empress_probe_suppresses()
-	local probe = package.loaded[EMPRESS_PROBE_PATH]
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe(EMPRESS_PROBE_PATH)
 	return type(probe) == "table"
 		and probe.suppresses_empress_decisions
 		and probe.suppresses_empress_decisions() == true

@@ -3,6 +3,8 @@ local enums = require("Qing_Remaster_scripts.core.enums")
 local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
 local consistance_holder = require("Qing_Remaster_scripts.others.Consistance_holder")
 local special_dest = require("Qing_Remaster_scripts.others.Special_Destination_holder")
+local save = require("Qing_Remaster_scripts.core.savedata")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local M = {
 	pre_ToCall = {},
@@ -14,6 +16,14 @@ local M = {
 	anm2 = "gfx/cards/cd01_wiz_port.anm2",
 	sheet_prefix = "gfx/effects/portals/cd01_wiz_port_",
 }
+
+local wizard_mod
+function M.bind_wizard(mod)
+	if type(mod) == "table" then
+		wizard_mod = mod
+	end
+	return wizard_mod
+end
 
 -- 必须与 Card_01_Wizard PRE_GET_TELEPORT 读取的 GetData 键一致
 M.runtime_effect_key = "Thoth_cd1_Wiz_effect"
@@ -76,7 +86,7 @@ local function emit_portal(event, ent, extra)
 			row[k] = v
 		end
 	end
-	local probe = package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 	if type(probe) == "table" and type(probe.record_external) == "function" then
 		pcall(probe.record_external, row)
 	end
@@ -177,7 +187,7 @@ local function apply_eid(ent, info)
 	end
 	local eid = special_dest.get_portal_eid(info.tp, language)
 	if not eid then
-		local wiz = package.loaded["Qing_Remaster_scripts.cards.Card_01_Wizard"]
+		local wiz = wizard_mod
 		if wiz and wiz.port_desc and wiz.port_desc[language] then
 			eid = wiz.port_desc[language][info.tp]
 		end
@@ -270,8 +280,7 @@ function M.capture_portal_config(ent, info, params)
 	pcall(function()
 		local desc = Game():GetLevel():GetCurrentRoomDesc()
 		extra.room_type = desc.Data.Type
-		local save = package.loaded["Qing_Remaster_scripts.core.savedata"]
-		local wiz = save and save.elses and save.elses["Thoth_cd1_Wiz_effect"]
+		local wiz = save.elses and save.elses["Thoth_cd1_Wiz_effect"]
 		if type(wiz) == "table" then
 			extra.wizard_value = wiz[desc.Data.Type]
 		end

@@ -4,11 +4,13 @@ local enums = require("Qing_Remaster_scripts.core.enums")
 local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
 local Pause_Screen_holder = require("Qing_Remaster_scripts.others.Pause_Screen_holder")
 local time_holder = require("Qing_Remaster_scripts.others.Time_holder")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local item
 
 local function note_portal_restore_cmd_rewind(event, extra)
-	local probe = package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+	local env = dev_env
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 	if type(probe) ~= "table" or type(probe.record_external) ~= "function" then
 		return
 	end

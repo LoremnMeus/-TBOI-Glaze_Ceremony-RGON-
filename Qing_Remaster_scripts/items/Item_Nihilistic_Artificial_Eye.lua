@@ -662,12 +662,17 @@ Function = function(_,ent)
 			if auxi.check_all_exists(d[item.own_key.."effect"][i]) ~= true then
 				-- Missing slot: rematerialize from fixed IDs if still active.
 				-- Do NOT mark removed here — Cycle host switch clears companions without exiting the offer.
-				local t0 = (os and os.clock) and os.clock() or nil
+				local timing_on = false
+				do
+					local p = eye_record_probe()
+					timing_on = p and p.get_config and p.get_config().enabled == true
+				end
+				local t0 = timing_on and Isaac.GetTime() or nil
 				d[item.own_key.."effect"][i] = item.try_find(ent,i)
-				if t0 and os and os.clock then
+				if timing_on then
 					probe_note("EYE_COMPANION_RESTORE_TIMING", {
 						slot = i,
-						seconds = os.clock() - t0,
+						seconds = (Isaac.GetTime() - t0) / 1000,
 						ok = auxi.check_all_exists(d[item.own_key.."effect"][i]) == true,
 					})
 				end

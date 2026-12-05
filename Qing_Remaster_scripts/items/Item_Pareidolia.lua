@@ -67,13 +67,13 @@ local RES_DAMAGE_FLAT = 2
 local FAMILIAR_PHASE_MUL = 0.5
 
 -- 进度月：透明度=显隐；高度/大小=月相；默认完全张开（-15/+15）
-local VIS_FADE_IN = 5
-local VIS_FADE_OUT = 12
-local VIS_FADE_OUT_FAST = 4      -- 目标消失/换房/演出结束
+local VIS_FADE_IN = 12
+local VIS_FADE_OUT = 18
+local VIS_FADE_OUT_FAST = 8      -- 目标消失/换房/演出结束
 local COVER_FULL_T, COVER_FULL_B = -15, 15
 local COVER_DEFAULT_T, COVER_DEFAULT_B = COVER_FULL_T, COVER_FULL_B
 local COVER_CLOSED_T, COVER_CLOSED_B = -165, 180
-local PHASE_SCALE_MIN = 0.25
+local PHASE_SCALE_MIN = 0.40
 local PHASE_SCALE_MAX = 1.0 -- 超过 1 会像“贴脸变大”而非升起
 local PHASE_LIFT_DEFAULT = 90
 local PHASE_LIFT_TOP_DEFAULT = 210 -- 进度月必须明显升高，避免只放大像贴脸
@@ -83,12 +83,12 @@ local VIS_LIFT_RATE = 0.22
 local VIS_COVER_RATE = 0.22
 local BLINK_PERIOD = 150
 local BLINK_LEN = 12
-local VIS_ALPHA_START = 0.22     -- 出现/开始隐藏从较低 alpha 起
+local VIS_ALPHA_START = 0.22     -- 仅作参考阈值；显隐不再强制跳到此值
 local VIS_ALPHA_PEAK = 1.0
-local VIS_SCALE_AT_ZERO = 0.42   -- 全透明时相对原比例的额外缩小
+local VIS_SCALE_AT_ZERO = 0.85   -- 全透明时相对原比例的额外缩小
 local TELEPORT_SNAP_DIST = 90    -- 敌人单帧真跳变才算瞬移
-local WARP_OUT_FRAMES = 4
-local WARP_IN_FRAMES = 5
+local WARP_OUT_FRAMES = 8
+local WARP_IN_FRAMES = 10
 local WARP_COOLDOWN = 24         -- 显现后禁止再触发瞬移，只加速跟随
 local PURSUE_LEAD = 2.0          -- 轻微预测，过大易抖
 
@@ -103,9 +103,10 @@ local FX_LIFT_HOVER_DEFAULT = 160
 local FX_LIFT_MAX_DEFAULT = 260
 -- 目标屏幕 Y ≈ 屏高×比例：落在屏顶边界稍下方（可 ImGui 微调）
 local FX_SCREEN_TOP_PCT_DEFAULT = 0.22
-local FX_FAR_SCALE = 0.30 -- 升到最高时的透视缩小
+local FX_FAR_SCALE = 0.65 -- 升到最高时的远端绝对比例（相对满月 1.0）
 local FX_RAY_WIDTH_START = 0.06
 local FX_RAY_WIDTH_END = 1.15
+local FX_RAY_PUPIL_WIDTH = 0.32 -- 起点宽度 ≈ 月亮显示缩放 × 瞳孔缩放 × 此系数
 local MARK_COLOR_PRIO = 48
 
 -- 圣光 / 眼类兼容（须在 render_queued_moon 等闭包之前声明，避免当成 nil 全局）
@@ -693,6 +694,24 @@ local function alpha_scale_mul(alpha)
 	return VIS_SCALE_AT_ZERO + (1 - VIS_SCALE_AT_ZERO) * ease_smooth(u)
 end
 
+--- 光柱起点宽度：受当前瞳孔/月亮显示大小约束
+local function ray_start_width(moon_scale, pupil_scale, side_mul)
+	local sc = math.max(0.05, (moon_scale or 1) * (pupil_scale or 1))
+	local w = math.max(FX_RAY_WIDTH_START, sc * FX_RAY_PUPIL_WIDTH)
+	return w * (side_mul or 1)
+end
+
+--- 满月升飞：从当前显示大小平滑过渡到固定远端大小
+local function fx_far_scale()
+	return PHASE_SCALE_MAX * FX_FAR_SCALE
+end
+
+local function fx_lerp_scale(scale_from, scale_to, ease)
+	local a = scale_from or PHASE_SCALE_MAX
+	local b = scale_to or fx_far_scale()
+	return a + (b - a) * (ease or 0)
+end
+
 --- 切目标：短暂提高追随响应（不加冲量，避免抖）
 local function begin_travel(rec, to_pos, cfg, opts)
 	opts = opts or {}
@@ -723,7 +742,7 @@ local function begin_warp(rec, to_pos, to_vel)
 	rec.warp = {
 		stage = "out",
 		t = 0,
-		from_a = math.max(VIS_ALPHA_START, rec.vis_alpha or VIS_ALPHA_PEAK),
+		from_a = rec.vis_alpha or VIS_ALPHA_PEAK,
 		from = Vector(from.X, from.Y),
 		to = Vector(to_pos.X, to_pos.Y),
 		to_vel = Vector(to_vel.X, to_vel.Y),
@@ -745,25 +764,26 @@ local function tick_warp(rec)
 		rec.vis_alpha = (w.from_a or VIS_ALPHA_PEAK) * (1 - u)
 		rec.hiding = false
 		rec.fast_hide = false
-		if u >= 1 then
-			-- 瞬移瞬间重新解算：落到最新终点再显现
+		-- 实际不可见后再切位置，避免尺寸/透明度不同步的跳变
+		if (rec.vis_alpha or 0) <= 0.02 or u >= 1 then
 			rec.indicator_pos = Vector(w.to.X, w.to.Y)
 			rec.indicator_vel = Vector(w.to_vel.X, w.to_vel.Y)
 			rec._smooth_goal = Vector(w.to.X, w.to.Y)
 			rec._last_target_pos = Vector(w.to.X, w.to.Y)
 			rec.look_target = Vector(w.to.X, w.to.Y)
+			rec.vis_alpha = 0
 			w.stage = "in"
 			w.t = 0
 		end
 		return true
 	end
-	-- in：已在新位，淡入放大
+	-- in：已在新位，从 0 连续淡入
 	rec.indicator_pos = Vector(w.to.X, w.to.Y)
 	rec.indicator_vel = Vector(w.to_vel.X, w.to_vel.Y)
 	rec._smooth_goal = Vector(w.to.X, w.to.Y)
 	rec.look_target = Vector(w.to.X, w.to.Y)
 	local u = math.min(1, w.t / WARP_IN_FRAMES)
-	rec.vis_alpha = VIS_ALPHA_START + (VIS_ALPHA_PEAK - VIS_ALPHA_START) * u
+	rec.vis_alpha = VIS_ALPHA_PEAK * u
 	if u >= 1 then
 		rec.vis_alpha = VIS_ALPHA_PEAK
 		rec.warp = nil
@@ -1086,7 +1106,8 @@ end
 local function render_holy_ray(rec, from_screen, to_screen, opts)
 	if not from_screen or not to_screen then return end
 	opts = opts or {}
-	local width = tonumber(opts.width) or 0.55
+	local width_from = tonumber(opts.width_from) or tonumber(opts.width) or 0.55
+	local width_to = tonumber(opts.width_to) or width_from
 	local a = tonumber(opts.alpha) or 0.7
 	local beam, spr = ensure_ray(rec)
 	local cz = opts.colorize
@@ -1107,8 +1128,8 @@ local function render_holy_ray(rec, from_screen, to_screen, opts)
 		pcall(function() spr:SetFrame("Idle", 0) end)
 	end
 	if beam and beam.Add and beam.Render then
-		beam:Add(from_screen, 0, width)
-		beam:Add(to_screen, moon.RAY_SHEET_Y or 192, width)
+		beam:Add(from_screen, 0, width_from)
+		beam:Add(to_screen, moon.RAY_SHEET_Y or 192, width_to)
 		beam:Render()
 		return
 	end
@@ -1122,6 +1143,7 @@ local function render_holy_ray(rec, from_screen, to_screen, opts)
 	else
 		ang = math.deg(math.atan(d.Y, d.X))
 	end
+	local width = (width_from + width_to) * 0.5
 	spr.Rotation = ang - 90
 	spr.Scale = Vector(width, len / (moon.RAY_SHEET_Y or 192))
 	spr:Render(from_screen, Vector.Zero, Vector.Zero)
@@ -1169,8 +1191,11 @@ local function render_queued_moon(rec)
 	local ray_cz = d.ray_colorize
 	local ray_off = d.ray_color_offset or d.pupil_offset
 	if d.ray_width and d.ray_width > 0.01 and d.eye_screen and look_screen then
+		local w_from = ray_start_width(d.state and d.state.scale, d.primary_pupil_scale)
+		local w_to = math.max(w_from, d.ray_width)
 		render_holy_ray(rec, d.eye_screen, look_screen, {
-			width = d.ray_width,
+			width_from = w_from,
+			width_to = w_to,
 			alpha = d.ray_alpha or 0.7,
 			colorize = ray_cz,
 			color_offset = ray_off,
@@ -1211,8 +1236,11 @@ local function render_queued_moon(rec)
 				local side_eye = moon.eye_screen_pos(side_screen, sm.state, sspr)
 				local rw = (d.ray_width or 0) * 0.55
 				if rw > 0.02 and side_eye and side_look_screen then
+					local w_from = ray_start_width(sm.state.scale, 1, 0.55)
+					local w_to = math.max(w_from, rw)
 					render_holy_ray(rec, side_eye, side_look_screen, {
-						width = rw,
+						width_from = w_from,
+						width_to = w_to,
 						alpha = (d.ray_alpha or 0.7) * 0.75,
 						colorize = d.ray_colorize,
 						color_offset = d.ray_color_offset or d.pupil_offset,
@@ -1256,8 +1284,11 @@ local function render_queued_moon(rec)
 		local moms_eye = moon.eye_screen_pos(behind, mm.state, mspr)
 		local rw = (d.ray_width or 0) * 0.5
 		if rw > 0.02 and moms_eye and moms_look_screen then
+			local w_from = ray_start_width(mm.state.scale, 1, 0.5)
+			local w_to = math.max(w_from, rw)
 			render_holy_ray(rec, moms_eye, moms_look_screen, {
-				width = rw,
+				width_from = w_from,
+				width_to = w_to,
 				alpha = (d.ray_alpha or 0.7) * 0.7,
 				colorize = d.ray_colorize,
 				color_offset = d.ray_color_offset or d.pupil_offset,
@@ -1292,8 +1323,11 @@ local function render_queued_moon(rec)
 				local side_eye = moon.eye_screen_pos(side_screen, sm.state, sspr)
 				local rw = (d.ray_width or 0) * 0.45
 				if rw > 0.02 and side_eye and side_look_screen then
+					local w_from = ray_start_width(sm.state.scale, 1, 0.45)
+					local w_to = math.max(w_from, rw)
 					render_holy_ray(rec, side_eye, side_look_screen, {
-						width = rw,
+						width_from = w_from,
+						width_to = w_to,
 						alpha = (d.ray_alpha or 0.7) * 0.7,
 						colorize = d.ray_colorize,
 						color_offset = d.ray_color_offset or d.pupil_offset,
@@ -2166,7 +2200,17 @@ local function begin_fx(player, target, lock_pos)
 	local seed = (target and target.InitSeed) or rec.gaze_seed or nil
 	local start_xy = rec.indicator_pos and Vector(rec.indicator_pos.X, rec.indicator_pos.Y) or Vector(pos.X, pos.Y)
 	local start_lift = rec.vis_lift or phase_lift_for(1, cfg)
-	local start_scale = rec.vis_scale or PHASE_SCALE_MAX
+	-- 用当前实际显示大小接续，避免尚未插值完的 vis_scale 把整段演出压小
+	local start_scale
+	if rec._phase_state and rec._phase_state.scale then
+		start_scale = rec._phase_state.scale
+	else
+		local display_a = rec.vis_alpha or VIS_ALPHA_PEAK
+		start_scale = (rec.vis_scale or PHASE_SCALE_MAX) * alpha_scale_mul(display_a)
+	end
+	if not start_scale or start_scale < 0.05 then
+		start_scale = PHASE_SCALE_MAX
+	end
 	local start_t = rec.vis_cover_t or COVER_FULL_T
 	local start_b = rec.vis_cover_b or COVER_FULL_B
 
@@ -2233,6 +2277,7 @@ local function begin_fx(player, target, lock_pos)
 		lift_from = start_lift,
 		top_lift = top_lift,
 		scale_from = start_scale,
+		scale_to = fx_far_scale(),
 		ascend_frames = ascend_need,
 		ray_width = FX_RAY_WIDTH_START,
 		ray_alpha = 0.2,
@@ -2344,7 +2389,7 @@ local function tick_fx(player, rec)
 		local from = fx.lift_from or cfg.lift_start
 		local top = fx.top_lift or cfg.lift_hover
 		fx.lift = from + (top - from) * ease
-		st.scale = perspective_scale(fx.scale_from or PHASE_SCALE_MAX, ease) * alpha_scale_mul(1)
+		st.scale = fx_lerp_scale(fx.scale_from, fx.scale_to or fx_far_scale(), ease)
 		fx.ray_width = FX_RAY_WIDTH_START + (FX_RAY_WIDTH_END - FX_RAY_WIDTH_START) * u
 		fx.ray_alpha = 0.22 + 0.78 * u
 		fx.white_u = ease
@@ -2360,7 +2405,7 @@ local function tick_fx(player, rec)
 		local u = math.min(1, fx.t / fx_total("strike", cfg, fx))
 		if fx.fly_to then fx.anchor = Vector(fx.fly_to.X, fx.fly_to.Y) end
 		fx.lift = fx.top_lift or cfg.lift_hover
-		st.scale = perspective_scale(fx.scale_from or PHASE_SCALE_MAX, 1) * alpha_scale_mul(1)
+		st.scale = fx.scale_to or fx_far_scale()
 		fx.ray_width = FX_RAY_WIDTH_END
 		fx.ray_alpha = 1
 		fx.white_u = 1
@@ -2507,7 +2552,9 @@ local function tick_fx(player, rec)
 		-- 缓缓再升起并变淡消失；透明度额外缩小
 		moon.set_alpha(st, fade_a)
 		fx.lift = (fx.top_lift or cfg.lift_hover) + 55 * ease
-		st.scale = perspective_scale(fx.scale_from or PHASE_SCALE_MAX, 1) * alpha_scale_mul(fade_a)
+		-- 淡出缩放跟实际显示透明度同步，避免目标 alpha 先缩尺寸
+		local display_a = st.alpha or fade_a
+		st.scale = (fx.scale_to or fx_far_scale()) * alpha_scale_mul(display_a)
 		fx.ray_width = FX_RAY_WIDTH_END * (1 - ease)
 		fx.ray_alpha = 1 - ease
 		fx.white_u = 1 - ease
@@ -2690,20 +2737,14 @@ local function tick_phase_indicator(player, rec)
 		if active then
 			rec.hiding = false
 			local a = rec.vis_alpha or 0
-			if a < VIS_ALPHA_START * 0.5 then
-				a = VIS_ALPHA_START
-			end
-			rec.vis_alpha = math.min(VIS_ALPHA_PEAK, a + (VIS_ALPHA_PEAK - VIS_ALPHA_START) / VIS_FADE_IN)
+			rec.vis_alpha = math.min(VIS_ALPHA_PEAK, a + VIS_ALPHA_PEAK / VIS_FADE_IN)
 			rec.fast_hide = false
 		else
 			if not rec.hiding then
 				rec.hiding = true
-				local a = rec.vis_alpha or 0
-				if a > VIS_ALPHA_START then
-					rec.vis_alpha = VIS_ALPHA_START
-				end
 			end
-			rec.vis_alpha = math.max(0, (rec.vis_alpha or 0) - VIS_ALPHA_START / fade_out)
+			-- 从当前透明度连续淡出，不再跳到 VIS_ALPHA_START
+			rec.vis_alpha = math.max(0, (rec.vis_alpha or 0) - VIS_ALPHA_PEAK / fade_out)
 			if (rec.vis_alpha or 0) <= 0.01 then
 				rec.indicator_seed = nil
 				rec.indicator_pos = nil
@@ -2786,7 +2827,9 @@ local function draw_phase_indicator(player, rec)
 		b = rec.vis_cover_b or COVER_DEFAULT_B,
 	})
 	moon.set_alpha(st, a)
-	st.scale = (rec.vis_scale or PHASE_SCALE_MIN) * alpha_scale_mul(a)
+	-- 显隐缩放跟实际显示透明度同步（st.alpha），避免目标 alpha 已降而尺寸先缩
+	local display_a = st.alpha or a
+	st.scale = (rec.vis_scale or PHASE_SCALE_MIN) * alpha_scale_mul(display_a)
 	st.alpha_rate = 0.45
 	st.look_rate = 0.42
 	st.detailed_back = moon.debug.detailed_back ~= false

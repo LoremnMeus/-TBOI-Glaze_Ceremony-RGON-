@@ -557,9 +557,9 @@ local function level_stage_to_stb(stage, stage_type)
 	if stage == LevelStage.STAGE4_3 then
 		return StbType.BLUE_WOMB
 	end
-	if stage == LevelStage.STAGE7
-		or (LevelStage.STAGE7_GREED ~= nil and stage == LevelStage.STAGE7_GREED)
-	then
+	-- STAGE7=12 Void. Do NOT also match STAGE7_GREED (value 7): that aliases STAGE4_1 Womb I
+	-- and incorrectly forced Void STB (26) for ordinary Womb combat RoomSets.
+	if stage == LevelStage.STAGE7 then
 		return StbType.VOID
 	end
 	if stage == LevelStage.STAGE8 then
@@ -930,7 +930,7 @@ runtime.resolve_boss_89_encounter_commit = function(tag, opts)
 		return false, "no_armed_commit"
 	end
 	local guard = runtime.stageapi_layout_guard
-		or package.loaded["Qing_Remaster_scripts.items.golden_compass.stageapi_layout_guard"]
+	
 	local sa_boss, sa_info = nil, nil
 	if type(guard) == "table" and type(guard.get_stageapi_boss_id_at_89) == "function" then
 		sa_boss, sa_info = guard.get_stageapi_boss_id_at_89()
@@ -1062,7 +1062,7 @@ runtime.activate_stageapi_layout_guard = function(pending, tag)
 	-- Encounter arm is independent of StageAPI; must survive pending=nil after NEW_LEVEL.
 	runtime.arm_boss_89_encounter_commit(pending, tag)
 	local guard = runtime.stageapi_layout_guard
-		or package.loaded["Qing_Remaster_scripts.items.golden_compass.stageapi_layout_guard"]
+	
 	if type(guard) ~= "table" or type(guard.activate_for_pending) ~= "function" then
 		push_event("stageapi_layout_guard_skipped", {
 			tag = tag,
@@ -1145,7 +1145,7 @@ end
 
 runtime.restore_stageapi_layout_guard = function(tag)
 	local guard = runtime.stageapi_layout_guard
-		or package.loaded["Qing_Remaster_scripts.items.golden_compass.stageapi_layout_guard"]
+	
 	if type(guard) ~= "table" then
 		return nil
 	end
@@ -2550,7 +2550,7 @@ local function build_special_room_plan(pending)
 	push_event("curse_98_plan", runtime.curse_72_plan.curse_98)
 
 	local north_mod = runtime.north_secret_mirror
-		or package.loaded["Qing_Remaster_scripts.items.golden_compass.north_secret_mirror"]
+	
 	if type(north_mod) ~= "table" or type(north_mod.append_to_special_room_plan) ~= "function" then
 		error("golden_compass.runtime: north_secret_mirror not eager-pinned (corridor_plan load order)")
 	end
@@ -4461,7 +4461,7 @@ local function force_place_alias_batch(tag, pending)
 	end
 	-- North mirror Luna/Fragmented extras. Topology links only after successful own rooms.
 	local north_mod = runtime.north_secret_mirror
-		or package.loaded["Qing_Remaster_scripts.items.golden_compass.north_secret_mirror"]
+	
 	local north_rows = {}
 	local north_order = (pending and pending.north_mirror_place_order) or {}
 	local north_ok = {}
@@ -4564,14 +4564,14 @@ end
 
 local room_topology = require("Qing_Remaster_scripts.items.golden_compass.room_topology")
 -- Capture eager pin from corridor_plan into runtime (no new main-chunk local).
-runtime.north_secret_mirror = package.loaded["Qing_Remaster_scripts.items.golden_compass.north_secret_mirror"]
+runtime.north_secret_mirror = require("Qing_Remaster_scripts.items.golden_compass.north_secret_mirror")
 if type(runtime.north_secret_mirror) ~= "table"
 	or type(runtime.north_secret_mirror.append_to_special_room_plan) ~= "function"
 	or type(runtime.north_secret_mirror.finalize_after_place) ~= "function"
 then
 	error("golden_compass.runtime: north_secret_mirror eager-pin missing API at load")
 end
-runtime.stageapi_layout_guard = package.loaded["Qing_Remaster_scripts.items.golden_compass.stageapi_layout_guard"]
+runtime.stageapi_layout_guard = require("Qing_Remaster_scripts.items.golden_compass.stageapi_layout_guard")
 if type(runtime.stageapi_layout_guard) ~= "table"
 	or type(runtime.stageapi_layout_guard.activate_for_pending) ~= "function"
 then
@@ -5215,7 +5215,9 @@ local function apply_corridor_door_gate(tag)
 				detail.filename_after = spr:GetFilename()
 			end
 		end) == true
-		ensure_open_sprite_pose(door)
+		if want_open and door:IsOpen() then
+			ensure_open_sprite_pose(door)
+		end
 		pcall(function()
 			detail.open_after = door:IsOpen() == true
 		end)
@@ -6236,6 +6238,10 @@ function compass_floor.spawn_84_options_on_true_enter(tag)
 	local room = Game():GetRoom()
 	local center = room:GetCenterPos()
 	local choice = runtime.fixed_84_choice
+	-- Choice already settled once in commit_fixed_84_choice; do not rescan/remount/cleanup.
+	if choice == "rest" or choice == "item" then
+		return nil
+	end
 	local compat = compass_state.get_compat and compass_state.get_compat() or {}
 	local want_angel = compat.room84_angel == true
 	local want_devil = compat.room84_devil == true
@@ -6269,29 +6275,6 @@ function compass_floor.spawn_84_options_on_true_enter(tag)
 			compass_floor.fixed_84_remember_item_slot("devil", map.devil)
 			compass_floor.ensure_fixed_84_statue("devil", map.devil)
 		end
-	end
-
-	-- Chosen: enforce losing side; do not respawn missing options.
-	if choice == "rest" or choice == "item" then
-		runtime.fixed_84_options_spawned = true
-		remount_all(live_bed, by_kind)
-		if choice == "item" then
-			local kind = runtime.fixed_84_chosen_item_kind
-			local seed = tonumber(runtime.fixed_84_chosen_item_init_seed)
-			if kind == "angel" or kind == "devil" then
-				local kept = by_kind[kind]
-				if kept then
-					compass_floor.ensure_fixed_84_statue(kind, kept)
-				elseif seed then
-					local dual = want_angel and want_devil
-					local off = (kind == "angel" and dual) and Vector(88, -76)
-						or (kind == "devil" and dual) and Vector(152, -76)
-						or Vector(80, -76)
-					compass_floor.ensure_fixed_84_statue(kind, nil, seed, center + off)
-				end
-			end
-		end
-		return compass_floor.cleanup_fixed_84_choice_side(tag or "reenter_84_chosen")
 	end
 
 	local expected_kinds = {}
@@ -7863,7 +7846,7 @@ local function begin_pending(from_stage, from_type, source)
 	runtime.stageapi_layout_guard_result = nil
 	do
 		local guard = runtime.stageapi_layout_guard
-			or package.loaded["Qing_Remaster_scripts.items.golden_compass.stageapi_layout_guard"]
+		
 		if type(guard) == "table" and type(guard.clear) == "function" then
 			pcall(guard.clear)
 		end
@@ -9754,6 +9737,5 @@ function item.snapshot_mirror_special_rooms_compare()
 	return nil
 end
 
-package.loaded[MODULE_PATH] = item
 return item
 

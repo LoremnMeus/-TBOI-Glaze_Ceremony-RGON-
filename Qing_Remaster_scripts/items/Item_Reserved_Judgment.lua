@@ -27,14 +27,15 @@ local marked_owner_key = item.own_key.."marked_owner"
 local MORPH_POLICY = {zero_subtype_is_transient = true}
 local markers = {} -- [GetPtrHash] = {sprite, pickup, phase}
 
-local function perhaps_mod()
-	local name = "Qing_Remaster_scripts.items.Item_Perhaps_Chosen"
-	local mod = package.loaded[name]
-	if not mod then
-		local ok, loaded = pcall(require, name)
-		if ok then mod = loaded end
+local perhaps_chosen_mod
+function item.bind_perhaps_chosen(mod)
+	if type(mod) == "table" then
+		perhaps_chosen_mod = mod
 	end
-	return mod
+	return perhaps_chosen_mod
+end
+local function perhaps_mod()
+	return perhaps_chosen_mod
 end
 
 local function debug_root()

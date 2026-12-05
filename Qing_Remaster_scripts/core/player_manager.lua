@@ -9,8 +9,12 @@ local player_manager = {
 
 function player_manager.Init(mod)
 	modReference = mod
-	-- 确保攻击列表计算模块进入 package.loaded（避免回调中懒 require 失败）
-	require("Qing_Remaster_scripts.player.attack_list_calculator")
+	-- 启动期绑定攻击列表计算模块（正式环境无 package；避免回调中首次 require 失败）
+	local attack_list_calculator = require("Qing_Remaster_scripts.player.attack_list_calculator")
+	local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
+	if auxi.bind_attack_list_calculator then
+		auxi.bind_attack_list_calculator(attack_list_calculator)
+	end
 	table.insert(player_manager.items,#player_manager.items + 1,require("Qing_Remaster_scripts.player.custom_attack_manager"))
 	table.insert(player_manager.items,#player_manager.items + 1,require("Qing_Remaster_scripts.player.player_All"))
 	table.insert(player_manager.items,#player_manager.items + 1,require("Qing_Remaster_scripts.player.player_wq"))

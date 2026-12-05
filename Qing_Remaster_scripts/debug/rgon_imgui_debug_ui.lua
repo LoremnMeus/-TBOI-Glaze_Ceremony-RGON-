@@ -142,7 +142,8 @@ local function add_item_color_panel(parent_id)
 end
 
 local function spectral_data()
-	local inscription = package.loaded["Qing_Remaster_scripts.systems.item_inscription"]
+	local ok_ins, inscription = pcall(require, "Qing_Remaster_scripts.systems.item_inscription")
+	if not ok_ins then inscription = nil end
 	if inscription and inscription.get_save then
 		return inscription.get_save()
 	end
@@ -760,6 +761,24 @@ local function add_regenesis_group(parent_id)
 		restore_label = text("restore_item_defaults"),
 		restore = function()
 			if regenesis.reset_debug then regenesis.reset_debug() end
+		end,
+	})
+end
+
+local function add_deadwood_group(parent_id)
+	local group = add_group(parent_id, "QingRemasterOptions_GroupDeadwood", text("group_deadwood"))
+	add_text(group, text("deadwood_help"))
+	add_checkbox(
+		group,
+		"QingRemasterOptions_DeadwoodForceSeija",
+		text("deadwood_seija"),
+		{"QingRemasterOptions", "Debug", "DeadwoodForceSeijaEnhancement"},
+		text("deadwood_seija_help")
+	)
+	set_module_footer("item_deadwood", {
+		restore_label = text("restore_item_defaults"),
+		restore = function()
+			item.set_value({"QingRemasterOptions", "Debug", "DeadwoodForceSeijaEnhancement"}, false)
 		end,
 	})
 end
@@ -2677,6 +2696,197 @@ local function add_exoneration_group(parent_id)
 	end))
 end
 
+local function add_the_witness_group(parent_id)
+	local zh = language_key() == "zh"
+	local group = add_group(parent_id, "QingRemasterOptions_GroupTheWitness", zh and "见证者" or "The Witness")
+	add_text(group, zh
+		and "查看路径规划结果、覆盖与搜索耗时；可强制重新规划。"
+		or "Inspect path planning coverage and search cost; force replan.")
+	local ok_w, witness = pcall(require, "Qing_Remaster_scripts.items.Item_The_Witness")
+	if not (ok_w and witness) then
+		add_text(group, zh and "无法加载 Item_The_Witness" or "Failed to load Item_The_Witness")
+		return
+	end
+	local status_id = "QingRemasterOptions_TheWitnessStatus"
+	imgui_layout.add_wrapped_text(group, status_id, "")
+	ImGui.AddCallback(status_id, ImGuiCallback.Render, function()
+		imgui_layout.update_text(status_id, witness.debug_status_text and witness.debug_status_text() or "")
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_TheWitnessReplan", zh and "强制重新规划" or "Force replan", function()
+		if witness.debug_force_replan then
+			witness.debug_force_replan()
+		end
+		push_notice(zh and "见证者：已重新规划" or "The Witness: replanned")
+	end)
+end
+
+local function add_escaped_process_group(parent_id)
+	local zh = language_key() == "zh"
+	local group = add_group(parent_id, "QingRemasterOptions_GroupEscapedProcess", zh and "逃逸进程" or "Escaped Process")
+	add_text(group, zh
+		and "同房可测完整逃逸链：模拟抽取生成 → 演出/Q0 → 强制潜伏命中 → 再次抽取。按钮只排队，正式抽取在 POST_UPDATE 执行。"
+		or "Full same-room chain: simulate pool draw → show/Q0 → force search hit → draw again. Buttons only queue; draws run on POST_UPDATE.")
+	local ok_ep, ep = pcall(require, "Qing_Remaster_scripts.items.Item_Escaped_Process")
+	if not (ok_ep and ep) then
+		add_text(group, zh and "无法加载 Item_Escaped_Process" or "Failed to load Item_Escaped_Process")
+		return
+	end
+	local status_id = "QingRemasterOptions_EscapedProcessStatus"
+	imgui_layout.add_wrapped_text(group, status_id, "")
+	ImGui.AddCallback(status_id, ImGuiCallback.Render, function()
+		imgui_layout.update_text(status_id, ep.debug_status_text and ep.debug_status_text() or "")
+	end)
+
+	add_text(group, zh and "生成测试" or "Spawn tests")
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessSimTreasure", zh and "模拟宝箱房抽取并生成逃逸进程" or "Simulate Treasure draw → Escaped Process", function()
+		if not ep.debug_queue_treasure_escape then
+			push_notice("failed")
+			return
+		end
+		local ok, msg = ep.debug_queue_treasure_escape()
+		push_notice(msg or (ok and "Queued" or "Failed"))
+	end)
+
+	local pool_opts = {}
+	local pool_ids = {}
+	local pools = ep.debug_list_spawn_pools and ep.debug_list_spawn_pools() or {}
+	for i = 1, #pools do
+		pool_opts[#pool_opts + 1] = pools[i].label or tostring(pools[i].id)
+		pool_ids[#pool_ids + 1] = pools[i].id
+	end
+	if #pool_opts == 0 then
+		pool_opts = { "Treasure" }
+		pool_ids = { ItemPoolType.POOL_TREASURE }
+	end
+	local combo_id = "QingRemasterOptions_EscapedProcessPool"
+	local selected_idx = 0
+	local snap0 = ep.debug_snapshot and ep.debug_snapshot()
+	if snap0 and snap0.selected_pool then
+		for i = 1, #pool_ids do
+			if pool_ids[i] == snap0.selected_pool then
+				selected_idx = i - 1
+				break
+			end
+		end
+	end
+	ImGui.AddCombobox(group, combo_id, zh and "测试道具池" or "Test item pool", function(index)
+		local pool = pool_ids[(index or 0) + 1]
+		if pool and ep.debug_set_selected_pool then
+			push_notice(ep.debug_set_selected_pool(pool))
+		end
+	end, pool_opts, selected_idx)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessSpawnSelected", zh and "抽取并生成（允许潜伏判定）" or "Draw & spawn (search allowed)", function()
+		if not ep.debug_queue_selected_pool_spawn then
+			push_notice("failed")
+			return
+		end
+		local ok, msg = ep.debug_queue_selected_pool_spawn(false)
+		push_notice(msg or (ok and "Queued" or "Failed"))
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessSpawnSelectedForce", zh and "抽取并强制生成逃逸进程" or "Draw & force Escaped Process", function()
+		if not ep.debug_queue_selected_pool_spawn then
+			push_notice("failed")
+			return
+		end
+		local ok, msg = ep.debug_queue_selected_pool_spawn(true)
+		push_notice(msg or (ok and "Queued" or "Failed"))
+	end)
+
+	add_text(group, zh and "潜伏测试" or "Searching tests")
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessForceSearchHit", zh and "强制下次有效潜伏判定命中" or "Force next valid searching hit", function()
+		local msg = ep.debug_force_search_hit and ep.debug_force_search_hit() or "ok"
+		push_notice(msg)
+	end)
+	local chance_id = "QingRemasterOptions_EscapedProcessChance"
+	ImGui.AddDragFloat(
+		group,
+		chance_id,
+		zh and "潜伏命中概率" or "Searching hit chance",
+		function(value)
+			if ep.debug_set_search_chance then
+				ep.debug_set_search_chance(value)
+			end
+		end,
+		(ep.SEARCH_HIT_CHANCE or 0.3),
+		0.01,
+		0,
+		1,
+		"%.2f"
+	)
+	ImGui.AddCallback(chance_id, ImGuiCallback.Render, function()
+		local snap = ep.debug_snapshot and ep.debug_snapshot()
+		ImGui.UpdateData(chance_id, ImGuiData.Value, (snap and snap.search_chance) or (ep.SEARCH_HIT_CHANCE or 0.3))
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessForceNext", zh and "强制下次正式抽取产出（等待自然抽取）" or "Force next formal draw (wait natural)", function()
+		local msg = ep.debug_force_next_natural and ep.debug_force_next_natural() or "ok"
+		push_notice(msg)
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessClearForce", zh and "清除强制标记" or "Clear force flags", function()
+		local msg = ep.debug_clear_force and ep.debug_clear_force() or "ok"
+		push_notice(msg)
+	end)
+	add_text(group, zh and "替代道具兜底测试（仅下一次演出）" or "Replacement fallback test (next escape only)")
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessReplSkipSource", zh and "模拟来源池无Q0" or "Simulate source pool has no Q0", function()
+		local msg = ep.debug_force_replacement_skip_source and ep.debug_force_replacement_skip_source() or "ok"
+		push_notice(msg)
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessReplSkipAll", zh and "模拟来源池与宝箱池均无Q0" or "Simulate source+treasure have no Q0", function()
+		local msg = ep.debug_force_replacement_skip_all_pools and ep.debug_force_replacement_skip_all_pools() or "ok"
+		push_notice(msg)
+	end)
+
+	add_text(group, zh and "持有效果（V0.5）" or "Held effect (V0.5)")
+	local held_status_id = "QingRemasterOptions_EscapedProcessHeldStatus"
+	imgui_layout.add_wrapped_text(group, held_status_id, "")
+	ImGui.AddCallback(held_status_id, ImGuiCallback.Render, function()
+		imgui_layout.update_text(held_status_id, ep.held_debug_status_text and ep.held_debug_status_text() or "(held unavailable)")
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessHeldProtect", zh and "模拟正式敌对伤害保护" or "Simulate formal hostile protect", function()
+		push_notice(ep.held_debug_force_protect and ep.held_debug_force_protect() or "unavailable")
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessHeldRestoreQuota", zh and "恢复当前房间保护额度" or "Restore room protect quota", function()
+		push_notice(ep.held_debug_restore_quota and ep.held_debug_restore_quota() or "unavailable")
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessHeldEndDecoy", zh and "提前结束诱饵" or "End decoy early", function()
+		push_notice(ep.held_debug_end_decoy and ep.held_debug_end_decoy() or "unavailable")
+	end)
+	ImGui.AddButton(group, "QingRemasterOptions_EscapedProcessHeldVfx", zh and "强制测试逃逸残影演出" or "Force escape ghost VFX", function()
+		push_notice(ep.held_debug_force_vfx and ep.held_debug_force_vfx() or "unavailable")
+	end)
+	local decoy_id = "QingRemasterOptions_EscapedProcessHeldDecoyFrames"
+	ImGui.AddDragFloat(group, decoy_id, zh and "诱饵持续帧" or "Decoy frames", function(value)
+		if ep.held_debug_set_cfg then
+			ep.held_debug_set_cfg("decoy_frames", value)
+		end
+	end, 105, 1, 30, 300, "%.0f")
+	ImGui.AddCallback(decoy_id, ImGuiCallback.Render, function()
+		local snap = ep.held_debug_snapshot and ep.held_debug_snapshot()
+		ImGui.UpdateData(decoy_id, ImGuiData.Value, (snap and snap.cfg and snap.cfg.decoy_frames) or 105)
+	end)
+	local invuln_id = "QingRemasterOptions_EscapedProcessHeldInvuln"
+	ImGui.AddDragFloat(group, invuln_id, zh and "传送后无敌帧" or "Post-teleport invuln", function(value)
+		if ep.held_debug_set_cfg then
+			ep.held_debug_set_cfg("invuln_frames", value)
+		end
+	end, 30, 1, 0, 120, "%.0f")
+	ImGui.AddCallback(invuln_id, ImGuiCallback.Render, function()
+		local snap = ep.held_debug_snapshot and ep.held_debug_snapshot()
+		ImGui.UpdateData(invuln_id, ImGuiData.Value, (snap and snap.cfg and snap.cfg.invuln_frames) or 30)
+	end)
+
+	set_module_footer("item_escaped_process", {
+		restore_label = zh and "重置测试状态" or "Reset test state",
+		restore = function()
+			if ep.held_debug_reset_cfg then
+				ep.held_debug_reset_cfg()
+			end
+			if ep.debug_reset_run_state then
+				push_notice(ep.debug_reset_run_state())
+			end
+		end,
+	})
+end
+
 local function add_diamond_permanent_group(parent_id)
 	local group = add_group(parent_id,"QingRemasterOptions_GroupDiamondPermanent",text("group_diamond_permanent"))
 	add_text(group,text("diamond_permanent_help"))
@@ -3538,6 +3748,15 @@ end
 	do
 		local bard = require("Qing_Remaster_scripts.slots.Slot_Bard_Beggar")
 		add_text(bard_lab_group, "四种即时覆盖彼此独立；正式预约仍保持单一祝福。")
+		local suppress_id = "QingRemasterOptions_BardSuppressSpawn"
+		ImGui.AddCheckbox(bard_lab_group, suppress_id, "强制不出现", nil, bard.debug_is_suppress_spawn())
+		ImGui.AddCallback(suppress_id, ImGuiCallback.Render, function()
+			ImGui.UpdateData(suppress_id, ImGuiData.Value, bard.debug_is_suppress_spawn())
+		end)
+		ImGui.AddCallback(suppress_id, ImGuiCallback.Edited, function(value)
+			bard.debug_set_suppress_spawn(value)
+		end)
+		add_text(bard_lab_group, "开启后跳过秘密出口房自然生成，并移除当前房间已有乞丐；手动 Spawn 仍可用。")
 		for _, kind in ipairs({"coin", "key", "bomb", "heart"}) do
 			local callback_kind = kind
 			local id = "QingRemasterOptions_Bard_" .. callback_kind
@@ -4085,6 +4304,7 @@ end
 	require("Qing_Remaster_scripts.debug.rooted_demon_debug_ui").install(start_mod, DEBUG_PAGE.items)
 	require("Qing_Remaster_scripts.debug.entombed_demon_debug_ui").install(start_mod, DEBUG_PAGE.items)
 	require("Qing_Remaster_scripts.debug.wishing_debug_ui").install(start_mod, DEBUG_PAGE.items)
+	require("Qing_Remaster_scripts.debug.minimal_mushroom_debug_ui").install(start_mod, DEBUG_PAGE.items)
 
 		local multiknife_group = start_mod("item_multiknife", DEBUG_PAGE.items, text("group_multiknife"), "QingRemasterOptions_GroupMultiknife", {
 		path = {"Multiknife"}, kind = "tool",
@@ -4125,6 +4345,7 @@ end
 	add_regenesis_group(items_tab)
 
 	add_bloody_map_group(items_tab)
+	add_deadwood_group(items_tab)
 
 	add_perhaps_chosen_group(items_tab)
 
@@ -4147,6 +4368,8 @@ end
 	add_reserved_judgment_group(items_tab)
 
 	add_diamond_group(items_tab)
+	add_the_witness_group(items_tab)
+	add_escaped_process_group(items_tab)
 	-- Data page: Permanent Data + Item Color Editor only (no empty shells)
 	do
 		local permanent_shell = start_mod("data_permanent", DEBUG_PAGE.data, text("tab_permanent_data"), "QingRemasterOptions_GroupPermanentDataShell", {path = {"Permanent Data"}, kind = "data", recent = true})
@@ -4192,6 +4415,7 @@ end
 	register_built("char_zeiz", DEBUG_PAGE.characters, "Zeiz Control Hub", "QingRemasterOptions_GroupZeizHub", {path = {"Zeiz"}, kind = "tool"})
 	register_built("item_regenesis", DEBUG_PAGE.items, text("group_regenesis"), "QingRemasterOptions_GroupRegenesis", {path = {"Regenesis"}, kind = "tool"})
 	register_built("item_bloody_map", DEBUG_PAGE.items, text("group_bloody_map"), "QingRemasterOptions_GroupBloodyMap", {path = {"Bloody Map"}, kind = "tool"})
+	register_built("item_deadwood", DEBUG_PAGE.items, text("group_deadwood"), "QingRemasterOptions_GroupDeadwood", {path = {"Deadwood of Stillrite"}, kind = "tool"})
 	register_built("item_perhaps_chosen", DEBUG_PAGE.items, text("group_perhaps_chosen"), "QingRemasterOptions_GroupPerhapsChosen", {path = {"Perhaps Chosen"}, kind = "tool"})
 	register_built("item_zero_presence", DEBUG_PAGE.items, text("group_zero_presence"), "QingRemasterOptions_GroupZeroPresence", {path = {"Zero Presence"}, kind = "tool"})
 	register_built("item_tiny_update", DEBUG_PAGE.items, text("group_tiny_update"), "QingRemasterOptions_GroupTinyUpdate", {path = {"Tiny Update"}, kind = "tool"})
@@ -4206,6 +4430,7 @@ end
 	})
 	register_built("item_reserved_judgment", DEBUG_PAGE.items, text("group_reserved_judgment"), "QingRemasterOptions_GroupReservedJudgment", {path = {"Reserved Judgment"}, kind = "tool"})
 	register_built("item_diamond", DEBUG_PAGE.items, text("group_diamond"), "QingRemasterOptions_GroupDiamond", {path = {"Diamond"}, kind = "tool"})
+	register_built("item_the_witness", DEBUG_PAGE.items, language_key() == "zh" and "见证者" or "The Witness", "QingRemasterOptions_GroupTheWitness", {path = {"The Witness"}, kind = "tool"})
 
 	do
 		local oblivion = require("Qing_Remaster_scripts.cards.Card_00_Oblivion")

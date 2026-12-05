@@ -41,6 +41,13 @@ function item.Init(mod)
 		if definition.enabled then
 			module = require(definition.path)
 			table.insert(item.items, module)
+			if definition.id == "wind" then
+				-- Load after thread_Wind returns (avoids circular require / mid-load pin).
+				local ok_test, err_test = pcall(require, "Qing_Remaster_scripts.threads.wind.wind_test_runner")
+				if not ok_test then
+					print("[Qing Wind] wind_test_runner load failed: " .. tostring(err_test))
+				end
+			end
 		end
 		runtime.register({
 			id = definition.id,

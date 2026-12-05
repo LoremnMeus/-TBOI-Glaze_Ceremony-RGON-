@@ -241,4 +241,39 @@
             }
         ]]></fragment>
     </shader>
+	<shader name="Qing_Minimal_Zoom">
+        <parameters>
+			<param name="P1" type="vec4"/>
+			<param name="P2" type="vec4"/>
+        </parameters>
+        <vertex><![CDATA[
+            attribute vec3 Position;
+            attribute vec4 Color;
+            attribute vec2 TexCoord;
+            attribute vec4 P1;
+            attribute vec4 P2;
+            varying vec4 Pi1;
+            varying vec4 Pi2;
+            varying vec4 Color0;
+            varying vec2 TexCoord0;
+            uniform mat4 Transform;
+            void main(void) {
+                Color0 = Color;
+                TexCoord0 = TexCoord;
+                Pi1 = P1;
+                Pi2 = P2;
+                gl_Position = Transform * vec4(Position.xyz, 1.0);
+            }
+        ]]></vertex>
+        <fragment><![CDATA[
+            varying vec4 Pi1;
+            varying vec4 Pi2;
+            varying lowp vec4 Color0;
+            varying mediump vec2 TexCoord0;
+            uniform sampler2D Texture0;
+            void main(void) {
+                gl_FragColor = Color0 * texture2D(Texture0, TexCoord0);
+            }
+        ]]></fragment>
+    </shader>
 </shaders>

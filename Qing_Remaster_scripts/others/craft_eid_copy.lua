@@ -1379,8 +1379,11 @@ function M.export_eid_audit(zh)
 		count = #rows,
 		rows = rows,
 	}
-	if not io or not io.open or not json or not json.encode then
-		return false, "io/json unavailable", payload
+	if not dev_env.file_export_allowed or not dev_env.file_export_allowed() then
+		return false, "file export disabled", payload
+	end
+	if not json or not json.encode then
+		return false, "json unavailable", payload
 	end
 	local ok_enc, encoded = pcall(json.encode, payload)
 	if not ok_enc then return false, tostring(encoded), payload end
@@ -1391,8 +1394,8 @@ function M.export_eid_audit(zh)
 		"../mods/Qing_remaster/codex_work/logs/"..fname,
 	}
 	for _, path in ipairs(paths) do
-		local ok, f = pcall(io.open, path, "w")
-		if ok and f then
+		local f = select(1, dev_env.safe_io_open(path, "w"))
+		if f then
 			f:write(encoded)
 			f:close()
 			return true, path, payload

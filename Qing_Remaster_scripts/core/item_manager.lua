@@ -124,7 +124,8 @@ function Item_manager.Init(mod)
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Muscae_Volitantes"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Charon_s_Sign"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Dyson_Star"))
-	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Reserved_Judgment"))
+	local reserved_judgment = require("Qing_Remaster_scripts.items.Item_Reserved_Judgment")
+	table.insert(Item_manager.items,#Item_manager.items + 1,reserved_judgment)
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Death_Sentence"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Remaster"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Bloody_Map"))
@@ -134,9 +135,23 @@ function Item_manager.Init(mod)
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Qing_Faceted_Market_Diamond"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Cup_Cat"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Abiogenesis"))
-	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Regenesis"))
+	local regenesis = require("Qing_Remaster_scripts.items.Item_Regenesis")
+	table.insert(Item_manager.items,#Item_manager.items + 1,regenesis)
+	do
+		local save = require("Qing_Remaster_scripts.core.savedata")
+		if save.bind_regenesis_module then
+			save.bind_regenesis_module(regenesis)
+		end
+	end
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Ember"))
-	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Perhaps_Chosen"))
+	local perhaps_chosen = require("Qing_Remaster_scripts.items.Item_Perhaps_Chosen")
+	table.insert(Item_manager.items,#Item_manager.items + 1,perhaps_chosen)
+	if reserved_judgment.bind_perhaps_chosen then
+		reserved_judgment.bind_perhaps_chosen(perhaps_chosen)
+	end
+	if perhaps_chosen.bind_reserved_judgment then
+		perhaps_chosen.bind_reserved_judgment(reserved_judgment)
+	end
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Zero_Presence"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Tiny_Update"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Matryoshka_Marbles"))
@@ -155,6 +170,11 @@ function Item_manager.Init(mod)
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Wishing"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Bewitching_Moon"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Golden_Compass"))
+	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_The_Witness"))
+	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Deadwood_of_Stillrite"))
+	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Snapped_Twig"))
+	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Minimal_Mushroom"))
+	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Escaped_Process"))
 
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Baby_Tecro"))
 	table.insert(Item_manager.items,#Item_manager.items + 1,require("Qing_Remaster_scripts.items.Item_Baby_Anna"))

@@ -100,4 +100,7 @@ function callback_manager.work_with_result(callback_name,runner,initial_value,st
 	return value
 end
 
+local dispatcher = require("Qing_Remaster_scripts.core.Callback_dispatcher")
+dispatcher.bind_manager("Glaze_Ceremony", callback_manager.work)
+
 return callback_manager

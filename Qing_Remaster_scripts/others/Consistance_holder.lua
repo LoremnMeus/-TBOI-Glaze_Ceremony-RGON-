@@ -2,6 +2,7 @@ local save = require("Qing_Remaster_scripts.core.savedata")
 local enums = require("Qing_Remaster_scripts.core.enums")
 local auxi = require("Qing_Remaster_scripts.auxiliary.functions")
 local delay_buffer = require("Qing_Remaster_scripts.auxiliary.delay_buffer")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local item = {
 	pre_ToCall={},
@@ -149,7 +150,7 @@ local function trace_room_restore(event,extra)
 	end
 	trace[#trace+1]=row
 	while #trace>ROOM_RESTORE_TRACE_CAP do table.remove(trace,1) end
-	local probe=package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+	local probe=dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 	if type(probe)=="table" and type(probe.record_external)=="function" then
 		pcall(probe.record_external,row)
 	end
@@ -1634,7 +1635,7 @@ table.insert(item.myToCall,{CallBack=enums.Callbacks.POST_REWIND,params=nil,Func
 	if tp=="Rewind" then
 		runtime.keep_room_restore_once=true
 	end
-	local probe=package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+	local probe=dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 	if type(probe)=="table" and type(probe.record_external)=="function" then
 		pcall(probe.record_external,{
 			source="consistance",

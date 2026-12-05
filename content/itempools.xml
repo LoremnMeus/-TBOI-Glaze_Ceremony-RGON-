@@ -1,5 +1,7 @@
 <ItemPools>
 	<Pool Name="treasure">
+		<Item DecreaseBy="1" Name="Escaped Process" RemoveOn="0.1" Weight="1" />
+		<Item DecreaseBy="1" Name="The Witness" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Golden Compass" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Bewitching Moon" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Wishing" RemoveOn="0.1" Weight="1" />
@@ -203,6 +205,7 @@
 		<Item DecreaseBy="1" Name="Baby Tecro" RemoveOn="0.1" Weight="1" />
 	</Pool>
 	<Pool Name="secret">
+		<Item DecreaseBy="1" Name="Escaped Process" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Death Sentence" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Fate's Draw" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Colorblindness" RemoveOn="0.1" Weight="1" />
@@ -259,6 +262,7 @@
 		<Item DecreaseBy="0.4" Name="Procrastination" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="0.4" Name="Bravery" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Strawberry Cake Pie" RemoveOn="0.1" Weight="1" />
+		<Item DecreaseBy="1" Name="Deadwood of Stillrite" RemoveOn="0.1" Weight="1" />
 	</Pool>
 	<Pool Name="redChest">
 		<Item DecreaseBy="0.4" Name="Black Map" RemoveOn="0.1" Weight="1" />
@@ -300,6 +304,7 @@
 		<Item DecreaseBy="0.5" Name="Crown of Thorns" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Rooted Demon" RemoveOn="0.1" Weight="1" />
 		<Item DecreaseBy="1" Name="Bloody Map" RemoveOn="0.1" Weight="1" />
+		<Item DecreaseBy="1" Name="Deadwood of Stillrite" RemoveOn="0.1" Weight="1" />
 	</Pool>
 	<Pool Name="keyMaster">
 		<Item DecreaseBy="0.5" Name="Core Brooch" RemoveOn="0.1" Weight="1" />

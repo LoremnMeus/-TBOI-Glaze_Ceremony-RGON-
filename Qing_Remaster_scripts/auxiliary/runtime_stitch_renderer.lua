@@ -19,6 +19,7 @@ local stitch_geometry = require("Qing_Remaster_scripts.auxiliary.runtime_stitch_
 local splice_geometry = require("Qing_Remaster_scripts.auxiliary.sprite_splice_geometry")
 local sprite_splice = require("Qing_Remaster_scripts.auxiliary.sprite_splice")
 local splice_render = require("Qing_Remaster_scripts.auxiliary.sprite_splice_render")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local M = {
 	ToCall = {},
@@ -2955,12 +2956,21 @@ end
 
 
 local function write_bytes(path, bytes)
-	local f = assert(io.open(path, "wb"))
+	if not dev_env.file_export_allowed() then
+		error("file export disabled")
+	end
+	local f, err = dev_env.safe_io_open(path, "wb")
+	if not f then
+		error(tostring(err or "io.open failed"))
+	end
 	f:write(bytes)
 	f:close()
 end
 
 local function try_write(paths, bytes)
+	if not dev_env.file_export_allowed() then
+		return false, "file export disabled"
+	end
 	local last_err
 	for i = 1, #paths do
 		local ok, err = pcall(function()
@@ -3480,10 +3490,15 @@ function M.export_takeover_snapshot()
 		)
 	end
 	local name = "runtime_stitch_gate3a.json"
+	if not dev_env.file_export_allowed() then
+		_status.last_export_error = "file export disabled"
+		return false, _status.last_export_error
+	end
 	local last_err
 	for _, path in ipairs(export_paths(name)) do
 		local ok, err = pcall(function()
-			local f = assert(io.open(path, "w"))
+			local f, open_err = dev_env.safe_io_open(path, "w")
+			if not f then error(tostring(open_err or "io.open failed")) end
 			f:write(body)
 			f:close()
 		end)

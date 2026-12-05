@@ -844,4 +844,8 @@ function M.activate_from_player(player, opts)
 	player:GetData()[C.INPUT_GUARD_KEY] = Isaac.GetFrameCount() + (C.INPUT_GUARD_FRAMES or 4)
 end
 
+if proxy.bind_executor then
+	proxy.bind_executor(M)
+end
+
 return M

@@ -1,8 +1,10 @@
 -- Shared probe clipboard / JSON / export plumbing.
 -- Probes own their events & diagnosis; this module only moves bytes to clipboard or disk.
+-- File export requires --luadebug-capable io/os; clipboard Copy does not.
 local probe_output = {}
 
 local json = require("json")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 
 local REL_LOG_DIR = "codex_work/logs"
 local MOD_FOLDER_NAME = "Qing_remaster"
@@ -51,7 +53,13 @@ function probe_output.resolve_mod_root()
 	if cached_mod_root then
 		return cached_mod_root, cached_mod_root_source
 	end
-	local info = debug.getinfo(1, "S")
+	if not dev_env.file_export_allowed() then
+		return nil, "file export disabled"
+	end
+	if not dev_env.has_capability("source_info") then
+		return nil, "debug.getinfo unavailable"
+	end
+	local info = dev_env.safe_getinfo(1, "S")
 	local src = info and info.source
 	if type(src) == "string" and src:sub(1, 1) == "@" then
 		local file = normalize_slashes(src:sub(2))
@@ -234,27 +242,53 @@ end
 
 local function try_write_atomic(path, text)
 	local tmp = path .. ".tmp"
-	local f, open_err = io.open(tmp, "w")
+	local bak = path .. ".bak"
+	local f, open_err = dev_env.safe_io_open(tmp, "w")
 	if not f then
 		return false, "open tmp failed: " .. tostring(open_err)
 	end
 	local ok_write, write_err = pcall(function()
-		f:write(text)
-		f:close()
+		local wok = f:write(text)
+		local cok = f:close()
+		if not wok or cok == false then
+			error("write/close failed")
+		end
 	end)
 	if not ok_write then
 		pcall(function() f:close() end)
-		pcall(os.remove, tmp)
+		dev_env.safe_os_remove(tmp)
 		return false, "write failed: " .. tostring(write_err)
 	end
-	local ok_rename = os.rename(tmp, path)
-	if not ok_rename then
-		pcall(os.remove, path)
-		ok_rename = os.rename(tmp, path)
+
+	-- Windows Lua often cannot rename over an existing file. Move the previous
+	-- report aside first; never delete it until the new report is in place.
+	dev_env.safe_os_remove(bak)
+	local had_prev = false
+	do
+		local prev = select(1, dev_env.safe_io_open(path, "r"))
+		if prev then
+			prev:close()
+			had_prev = true
+		end
 	end
+	if had_prev then
+		local ok_bak = select(1, dev_env.safe_os_rename(path, bak))
+		if not ok_bak then
+			-- Keep tmp for inspection; leave previous report untouched.
+			return false, "backup rename failed (tmp kept: " .. tostring(tmp) .. ")"
+		end
+	end
+
+	local ok_rename = select(1, dev_env.safe_os_rename(tmp, path))
 	if not ok_rename then
-		pcall(os.remove, tmp)
-		return false, "rename failed"
+		if had_prev then
+			-- Roll previous report back; leave tmp for inspection.
+			dev_env.safe_os_rename(bak, path)
+		end
+		return false, "rename failed (tmp kept: " .. tostring(tmp) .. ")"
+	end
+	if had_prev then
+		dev_env.safe_os_remove(bak)
 	end
 	return true, nil
 end
@@ -270,14 +304,24 @@ function probe_output.export_text(file_stem, extension, text)
 		tried = tried,
 		bytes = type(text) == "string" and #text or 0,
 		at_frame = game_frame(),
-		mod_root = select(1, probe_output.resolve_mod_root()),
-		mod_root_source = select(2, probe_output.resolve_mod_root()),
+		mod_root = nil,
+		mod_root_source = nil,
 	}
+	if not dev_env.file_export_allowed() then
+		local err = "file export disabled"
+		probe_output._last_export.error = err
+		probe_output._last_export.mod_root_source = err
+		return false, err, probe_output._last_export
+	end
 	if type(text) ~= "string" then
 		local err = "export text must be string"
 		probe_output._last_export.error = err
 		return false, err, probe_output._last_export
 	end
+
+	local mod_root, mod_root_source = probe_output.resolve_mod_root()
+	probe_output._last_export.mod_root = mod_root
+	probe_output._last_export.mod_root_source = mod_root_source
 
 	local paths = probe_output.candidate_log_paths(file_stem, extension)
 	for _, path in ipairs(paths) do

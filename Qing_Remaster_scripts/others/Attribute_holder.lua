@@ -2,20 +2,35 @@ local delay_buffer = require("Qing_Remaster_scripts.auxiliary.delay_buffer")
 
 local item = {ToCall = {}, pre_ToCall = {}, post_ToCall = {}, own_key = "Attribute_holder_", state_key = "Attribute_holder_V2", descriptors = {},
 	debug = {probe_enabled = false, last_report = nil, error_count = 0}}
-local remove_probe_observer = nil
-local drop_observers = {}
+local OBSERVER_KEY = "Assemble_attribute_v2_drop_observers"
+local PROBE_KEY = "Assemble_attribute_v2_remove_probe"
+
+local function drop_observer_list()
+	local list = rawget(_G, OBSERVER_KEY)
+	if type(list) ~= "table" then
+		list = {}
+		rawset(_G, OBSERVER_KEY, list)
+	end
+	return list
+end
+
+local function remove_probe_observer()
+	return rawget(_G, PROBE_KEY)
+end
 
 function item.set_remove_probe_observer(observer)
-	remove_probe_observer = type(observer) == "function" and observer or nil
+	rawset(_G, PROBE_KEY, type(observer) == "function" and observer or nil)
 end
 
 --- drop_entity 尝试执行前回调。ctx = {ent, states, reason, extra}；返回 true 取消本次 drop。
 function item.add_drop_observer(observer)
-	if type(observer) == "function" then drop_observers[#drop_observers + 1] = observer end
+	if type(observer) ~= "function" then return end
+	local drop_observers = drop_observer_list()
+	drop_observers[#drop_observers + 1] = observer
 end
 
 function item.clear_drop_observers()
-	drop_observers = {}
+	rawset(_G, OBSERVER_KEY, {})
 end
 
 item.drop_reasons = {
@@ -25,6 +40,7 @@ item.drop_reasons = {
 	ENTITY_REMOVE = "entity_remove",
 	DROP_ALL = "drop_all",
 	STALE_WRAPPER = "stale_wrapper",
+	MORPH = "morph",
 }
 -- 禁止弱键：Isaac 实体 userdata 仅被弱表引用时，任意分配触发的 GC 会清掉 active 条目，
 -- 但 GetData 里的 claim / saga token 仍在 → FREEZE/Position 不再每帧回写，NO_SPRITE 却可能残留。
@@ -43,6 +59,28 @@ local auxi
 local function get_auxi()
 	if not auxi then auxi = require("Qing_Remaster_scripts.auxiliary.functions") end
 	return auxi
+end
+
+local SERVICE_NAME = "Attribute_holder"
+local SERVICE_PROTOCOL = 2
+local SERVICE_PROVIDER = "Glaze_Ceremony"
+local SERVICE_REQUIRES = {
+	"try_hold_attribute",
+	"try_rewind_attribute",
+	"try_hold_and_rewind_attribute",
+	"get_effective_value",
+	"has_claim",
+}
+local assemble_mod
+local function service_assemble()
+	if not assemble_mod then assemble_mod = require("Qing_Remaster_scripts.others.Assemble_holder") end
+	return assemble_mod
+end
+function item._service_is_owner()
+	local ok, asm = pcall(service_assemble)
+	if not ok or asm == nil or asm.is_owner == nil or asm.has_providers == nil then return true end
+	if not asm.has_providers(SERVICE_NAME, SERVICE_PROTOCOL) then return true end
+	return asm.is_owner(SERVICE_NAME, SERVICE_PROTOCOL, item) == true
 end
 
 local function valid(ent)
@@ -245,11 +283,14 @@ local function cleanup(ent, bind, s)
 	end end
 end
 local function notify_drop(ent, states, reason, extra)
+	local drop_observers = drop_observer_list()
+	local cancel = false
+	local ctx = {ent = ent, states = states, reason = reason, extra = extra}
 	for i = 1, #drop_observers do
-		local ok, cancel = pcall(drop_observers[i], {ent = ent, states = states, reason = reason, extra = extra})
-		if ok and cancel == true then return true end
+		local ok, stop = pcall(drop_observers[i], ctx)
+		if ok and stop == true then cancel = true end
 	end
-	return false
+	return cancel
 end
 
 --- @return boolean dropped  true=已丢弃；false=被观察者取消或无可丢状态
@@ -268,6 +309,15 @@ local function drop_entity(ent, states, reason, extra)
 	unindex_identity(ent, identities[ent])
 	identities[ent] = nil
 	return true
+end
+
+local function restore_origins(ent, states)
+	if not entity_exists(ent) then return end
+	for _, s in pairs(states) do
+		for name, attr in pairs(s.attrs) do
+			set(ent, name, attr, copy(attr.origin, attr.copier))
+		end
+	end
 end
 
 local function apply_active_states(ent, states)
@@ -313,7 +363,8 @@ local function drop_removed_entity(removed)
 	local key = identity_key(id)
 	local bucket = key and identity_index[key]
 	if not bucket then
-		if remove_probe_observer then pcall(remove_probe_observer, id, 0, 0, 0) end
+		local probe = remove_probe_observer()
+		if probe then pcall(probe, id, 0, 0, 0) end
 		return 0
 	end
 	local targets = {}
@@ -323,7 +374,7 @@ local function drop_removed_entity(removed)
 		local ent = targets[i]
 		local states = active[ent]
 		if states then
-			if remove_probe_observer then
+			if remove_probe_observer() then
 				for _, state in pairs(states) do
 					for _, attr in pairs(state.attrs) do
 						attrs = attrs + 1
@@ -336,7 +387,8 @@ local function drop_removed_entity(removed)
 			end
 		end
 	end
-	if remove_probe_observer then pcall(remove_probe_observer, id, dropped, attrs, claims) end
+	local probe_done = remove_probe_observer()
+	if probe_done then pcall(probe_done, id, dropped, attrs, claims) end
 	return dropped
 end
 
@@ -353,8 +405,15 @@ function item.drop_all()
 end
 
 function item.Init()
-	local assemble = require("Qing_Remaster_scripts.others.Assemble_holder")
-	assemble.register_on(item.own_key, item, {force = true})
+	service_assemble().register({
+		name = SERVICE_NAME,
+		provider = SERVICE_PROVIDER,
+		protocol = SERVICE_PROTOCOL,
+		version = {2, 0, 0},
+		implementation = item,
+		requires = SERVICE_REQUIRES,
+		compatible = function() return true end,
+	})
 end
 function item.try_hold_attribute(ent, name, change_to, params)
 	params = params or {}; if not valid(ent) or name == nil or change_to == nil then return nil end
@@ -406,10 +465,16 @@ function item.assign_attribute()
 				if entity_exists(ent) then apply_active_states(ent, states) end
 			end
 		elseif not ent.IsGrid and identities[ent] and not identity_matches(ent, identities[ent]) then
-			-- 重开/生成后指针复用：旧 claim 不得施加到新实体（典型：准星 Effect 被冻在出生点）
-			if not drop_entity(ent, states, item.drop_reasons.IDENTITY_MISMATCH) then
+			local cur_id = read_identity(ent)
+			local old_id = identities[ent]
+			-- InitSeed 与 Index 未变：这是同一实体的 Morph，先把属性写回原值再丢弃委托。
+			-- InitSeed 或 Index 变了：指针被复用，禁止把旧原值写到新实体上。
+			local same_slot = cur_id and old_id and cur_id.InitSeed == old_id.InitSeed and cur_id.Index == old_id.Index
+			local reason = same_slot and item.drop_reasons.MORPH or item.drop_reasons.IDENTITY_MISMATCH
+			if same_slot then restore_origins(ent, states) end
+			if not drop_entity(ent, states, reason) then
 				unindex_identity(ent, identities[ent])
-				identities[ent] = read_identity(ent)
+				identities[ent] = cur_id
 				index_identity(ent, identities[ent])
 				apply_active_states(ent, states)
 			end
@@ -608,17 +673,36 @@ end
 
 -- 蓝图开面板时停 → 暂停菜单重开：旧 claim 留在强表里，准星 Effect 复用指针后会被 Position/FREEZE 钉死
 table.insert(item.ToCall, {CallBack = ModCallbacks.MC_POST_GAME_STARTED, params = nil,
-Function = function() wipe_session_state() end,
+Function = function()
+	if item._service_is_owner() then wipe_session_state() end
+end,
 })
 table.insert(item.ToCall, {CallBack = ModCallbacks.MC_PRE_GAME_EXIT, params = nil,
-Function = function() wipe_session_state() end,
+Function = function() if item._service_is_owner() then wipe_session_state() end end,
 })
 
-table.insert(item.ToCall,{CallBack=ModCallbacks.MC_POST_UPDATE,params=nil,Function=item.assign_attribute})
+table.insert(item.ToCall,{CallBack=ModCallbacks.MC_POST_UPDATE,params=nil,Function=function()
+	if item._service_is_owner() and item._raw_assign_attribute then item._raw_assign_attribute() end
+end})
 table.insert(item.ToCall,{CallBack=ModCallbacks.MC_POST_ENTITY_REMOVE,params=nil,
 Function = function(_, ent)
+	if not item._service_is_owner() then return end
 	-- 移除回调可能给出另一份 userdata wrapper；按完整身份索引裁断，禁止 `ent == tracked`。
 	drop_removed_entity(ent)
+end,
+})
+table.insert(item.ToCall, {CallBack = ModCallbacks.MC_EXECUTE_CMD, params = nil,
+Function = function(_, cmd)
+	if not item._service_is_owner() then return end
+	if cmd == "assemble_status" then
+		print(service_assemble().get_status())
+	elseif cmd == "attribute_self_test" then
+		local report = item.run_self_test()
+		print(string.format("[Attribute V2] passed %s/%s", tostring(report.passed), tostring(report.total)))
+		if report.failures and #report.failures > 0 then
+			print("[Attribute V2] failed: " .. table.concat(report.failures, ", "))
+		end
+	end
 end,
 })
 
@@ -637,7 +721,9 @@ if REPENTOGON then
 			params = nil,
 			priority = 2000,
 			Function = function(_, ent)
-				item.apply_entity_attributes(ent)
+				if item._service_is_owner() and item._raw_apply_entity_attributes then
+					item._raw_apply_entity_attributes(ent)
+				end
 			end,
 		})
 	end
@@ -648,8 +734,62 @@ if REPENTOGON then
 		params = nil,
 		priority = 2000,
 		Function = function()
-			apply_active_late_pass()
+			if item._service_is_owner() then apply_active_late_pass() end
 		end,
 	})
 end
+
+local RAW_METHODS = {
+	"set_remove_probe_observer",
+	"add_drop_observer",
+	"clear_drop_observers",
+	"try_hold_attribute",
+	"try_rewind_attribute",
+	"try_hold_and_rewind_attribute",
+	"assign_attribute",
+	"get_debug_stats",
+	"get_effective_value",
+	"has_claim",
+	"ensure_hold_token",
+	"rewind_hold_token",
+	"force_clear_freeze_entity",
+	"apply_entity_attributes",
+	"run_self_test",
+	"drop_all",
+}
+local LOCKING_METHODS = {
+	try_hold_attribute = true,
+	try_rewind_attribute = true,
+	try_hold_and_rewind_attribute = true,
+	assign_attribute = true,
+	apply_entity_attributes = true,
+}
+local raw_methods = {}
+for i = 1, #RAW_METHODS do
+	local name = RAW_METHODS[i]
+	raw_methods[name] = item[name]
+	item["_raw_" .. name] = item[name]
+	item[name] = function(...)
+		local ok, asm = pcall(service_assemble)
+		if ok and asm and LOCKING_METHODS[name] then
+			if not asm.is_sealed() then
+				if name == "try_rewind_attribute" or name == "assign_attribute" or name == "apply_entity_attributes" then return false end
+				return nil
+			end
+			asm.lock_service(SERVICE_NAME, SERVICE_PROTOCOL)
+		end
+		if not item._service_is_owner() then
+			local impl = nil
+			if ok and asm then
+				if LOCKING_METHODS[name] then impl = asm.owner_implementation(SERVICE_NAME, SERVICE_PROTOCOL)
+				else impl = asm.peek_implementation(SERVICE_NAME, SERVICE_PROTOCOL) end
+			end
+			if impl and impl ~= item and type(impl[name]) == "function" then
+				return impl[name](...)
+			end
+		end
+		return raw_methods[name](...)
+	end
+end
+
 return item

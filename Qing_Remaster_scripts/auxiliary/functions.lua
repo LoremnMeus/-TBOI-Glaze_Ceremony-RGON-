@@ -1635,11 +1635,16 @@ function funct.getshotinfo(player,params)
 end
 
 local attack_list_calculator
+function funct.bind_attack_list_calculator(mod)
+	if type(mod) == "table" then
+		attack_list_calculator = mod
+	end
+	return attack_list_calculator
+end
 local function get_attack_list_calculator()
-	-- 必须在 mod 初始化阶段已预加载；回调里再 require 会被 Isaac/MCM 中文的 require 包装成 not found
+	-- 必须在 mod 初始化阶段已预加载并 bind；正式环境无 package，禁止读 package.loaded。
 	if not attack_list_calculator then
-		attack_list_calculator = package.loaded["Qing_Remaster_scripts.player.attack_list_calculator"]
-			or require("Qing_Remaster_scripts.player.attack_list_calculator")
+		attack_list_calculator = require("Qing_Remaster_scripts.player.attack_list_calculator")
 	end
 	return attack_list_calculator
 end
@@ -4136,10 +4141,14 @@ function funct.get_active_charge(player,params)
 end
 
 function funct.get_coll_full_charge(player,collid)
-	local ret = false
 	local mx_charge = Isaac:GetItemConfig():GetCollectible(collid).MaxCharges
-	for i = 0,4 do if player:GetActiveItem(i) == collid and player:GetActiveCharge(i) >= mx_charge then ret = true break end end
-	return ret
+	local max_slot = ActiveSlot.SLOT_POCKET2 or ActiveSlot.SLOT_POCKET
+	for slot = ActiveSlot.SLOT_PRIMARY, max_slot do
+		if player:GetActiveItem(slot) == collid and player:GetActiveCharge(slot) >= mx_charge then
+			return true
+		end
+	end
+	return false
 end
 
 function funct.add_charge(player,cnt,params)
@@ -6688,27 +6697,123 @@ function funct.check_path_from_door()
 	return auxi.check_path_from(door)
 end
 
-function funct.check_path_from(tbl)
+--- Player ground-travel pass check for reachable-area BFS.
+--- Allows walking through destroyable grids (poop/TNT/web/spikes/etc.) without
+--- requiring them to already be broken. Rocks/pits/hard walls/locks remain blocked.
+--- COLLISION_WALL_EXCEPT_PLAYER is treated as player-passable (project evidence:
+--- open doors set this class so players can walk through; see grids/grid_doors.lua).
+--- Does not use CanPassGrid or GetGridPath (those mix AI weights / miss rocks).
+function funct.can_traverse_ground_grid(room, index)
+	room = room or Game():GetRoom()
+	if not room or index == nil then
+		return false
+	end
+	index = tonumber(index)
+	if not index or index < 0 or index >= room:GetGridSize() then
+		return false
+	end
+	local pos = room:GetGridPosition(index)
+	if not room:IsPositionInRoom(pos, 0) then
+		return false
+	end
+	local coll = room:GetGridCollision(index)
+	if coll == GridCollisionClass.COLLISION_NONE
+		or coll == GridCollisionClass.COLLISION_WALL_EXCEPT_PLAYER
+	then
+		return true
+	end
+	if coll == GridCollisionClass.COLLISION_WALL
+		or coll == GridCollisionClass.COLLISION_PIT
+	then
+		return false
+	end
+	local grid = room:GetGridEntity(index)
+	if not grid then
+		return false
+	end
+	if ignore_grid[grid:GetType()] then
+		return true
+	end
+	return false
+end
+
+--- BFS reachable grid indexes from start set `tbl`.
+--- Legacy (opts nil / no pass_check): mutates `tbl`, same semantics as before.
+--- With opts.pass_check(room, index): does not mutate `tbl`; uses independent visited + queue.
+--- Start indexes are always seeded into reachable even if pass_check would reject them
+--- (caller already occupies that cell; helpful when temporarily standing on non-pass terrain).
+function funct.check_path_from(tbl, opts)
+	tbl = tbl or {}
+	local pass_check = opts and opts.pass_check or nil
+	if type(pass_check) ~= "function" then
+		local room = Game():GetRoom()
+		local rec = {}
+		local ret = {}
+		for u, v in pairs(tbl) do table.insert(rec, #rec + 1, u) end
+		while (rec[1]) do
+			table.insert(ret, #ret + 1, rec[1])
+			for u, v in pairs(check_path_dirs) do
+				local t_pos = v.dv + room:GetGridPosition(rec[1])
+				local idx = room:GetGridIndex(t_pos)
+				if (not tbl[idx]) and room:IsPositionInRoom(t_pos, 0) then
+					tbl[idx] = true
+					local grid = room:GetGridEntity(idx)
+					if (not grid) or ignore_grid[grid:GetType()] or grid.CollisionClass == GridCollisionClass.COLLISION_NONE then
+						table.insert(rec, #rec + 1, idx)
+					end
+				end
+			end
+			table.remove(rec, 1)
+		end
+		return ret
+	end
+
 	local room = Game():GetRoom()
-	local rec = {}
-	local ret = {}
-	for u,v in pairs(tbl) do table.insert(rec,#rec + 1,u) end
-	while(rec[1]) do
-		table.insert(ret,#ret + 1,rec[1])
-		for u,v in pairs(check_path_dirs) do
-			local t_pos = v.dv + room:GetGridPosition(rec[1])
-			local idx = room:GetGridIndex(t_pos)
-			if (not tbl[idx]) and room:IsPositionInRoom(t_pos,0) then
-				tbl[idx] = true
-				local grid = room:GetGridEntity(idx)
-				if (not grid) or ignore_grid[grid:GetType()] or grid.CollisionClass == GridCollisionClass.COLLISION_NONE then
-					table.insert(rec,#rec + 1,idx)
+	local grid_size = room:GetGridSize()
+	local visited = {}
+	local reachable = {}
+	local queue = {}
+	local head = 1
+
+	local function try_seed(idx)
+		idx = tonumber(idx)
+		if not idx or idx < 0 or idx >= grid_size or visited[idx] then
+			return
+		end
+		local pos = room:GetGridPosition(idx)
+		if not room:IsPositionInRoom(pos, 0) then
+			return
+		end
+		visited[idx] = true
+		-- Player already occupies the start cell; always seed it.
+		reachable[#reachable + 1] = idx
+		queue[#queue + 1] = idx
+	end
+
+	for idx, _ in pairs(tbl) do
+		try_seed(idx)
+	end
+
+	while head <= #queue do
+		local cur = queue[head]
+		head = head + 1
+		local neighbors = funct.get_cardinal_grid_neighbor_indexes(room, cur)
+		for i = 1, #neighbors do
+			local idx = neighbors[i]
+			if idx >= 0 and idx < grid_size and not visited[idx] then
+				local pos = room:GetGridPosition(idx)
+				if room:IsPositionInRoom(pos, 0) then
+					visited[idx] = true
+					local ok, allowed = pcall(pass_check, room, idx)
+					if ok and allowed then
+						reachable[#reachable + 1] = idx
+						queue[#queue + 1] = idx
+					end
 				end
 			end
 		end
-		table.remove(rec,1)
 	end
-	return ret
+	return reachable
 end
 
 function funct.has_door()

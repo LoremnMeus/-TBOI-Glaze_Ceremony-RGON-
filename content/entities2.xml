@@ -133,6 +133,12 @@
 	<entity anm2path="mimics/Gold_Rush/rat.anm2" name="Gold Rush Rat" id="996" variant="2455" boss="0" champion="0" baseHP="6" collisionDamage="0" collisionRadius="5" numGridCollisionPoints="4" collisionMass="2" friction="1" shadowSize="4" stageHP="0" gridCollision="walls" reroll="false" shutdoors="false" tags="nodelirium noreroll">
 		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0"/>
 	</entity>
+	<entity anm2path="mimics/Minimal_Mushroom/minimal_micro.anm2" name="Minimal Micro" id="996" variant="2461" boss="0" champion="0" baseHP="12" collisionDamage="0" collisionRadius="10" numGridCollisionPoints="8" collisionMass="4" friction="1" shadowSize="8" stageHP="0" gridCollision="walls" reroll="false" shutdoors="false" tags="nodelirium noreroll">
+		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0"/>
+	</entity>
+	<entity anm2path="mimics/Minimal_Mushroom/minimal_spore.anm2" name="Minimal Micro Part" id="1000" variant="2462" boss="0" champion="0" baseHP="0" collisionDamage="0" collisionMass="0" collisionRadius="4" friction="1" numGridCollisionPoints="0" shadowSize="0" stageHP="0">
+		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0"/>
+	</entity>
 	
 	<entity anm2path="boss/Zennith/wildwind.anm2" baseHP="0" boss="0" champion="0" collisionDamage="0" collisionMass="0" collisionRadius="1" friction="1" id="1000" name="Wildwind" numGridCollisionPoints="0" shadowSize="0" stageHP="0" variant="23765">
         <gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0" />
@@ -437,6 +443,12 @@
 	<entity anm2path="mimics/Bewitching_Moon/Bewitching_Moon.anm2" baseHP="0" boss="0" champion="0" collisionDamage="0" collisionMass="3" collisionRadius="12" friction="1" id="3" name="Bewitching Moon" numGridCollisionPoints="12" shadowSize="10" stageHP="0" variant="2470" tags="cansacrifice">
 		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0" />
 	</entity>
+	<entity anm2path="mimics/Witness/Witness.anm2" baseHP="0" boss="0" champion="0" collisionDamage="0" collisionMass="3" collisionRadius="12" friction="1" id="3" name="The Witness" numGridCollisionPoints="12" shadowSize="10" stageHP="0" variant="2473" tags="cansacrifice">
+		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0" />
+	</entity>
+	<entity anm2path="mimics/Escaped_Process/Escaped_Process_Familiar.anm2" baseHP="0" boss="0" champion="0" collisionDamage="0" collisionMass="3" collisionRadius="12" friction="1" id="3" name="Escaped Process Familiar" numGridCollisionPoints="12" shadowSize="14" stageHP="0" variant="2474" tags="cansacrifice">
+		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0" />
+	</entity>
 	<entity anm2path="effects/nil_effect.anm2" baseHP="0" id="1000" name="Glaze Helper" variant="2443" collisionRadius="0" numGridCollisionPoints="0" friction="1" shadowSize="18">
         <gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0" />
     </entity>
@@ -451,6 +463,10 @@
 	</entity>
 	<!-- 死神场虚影：专用 Effect，禁止用 MeusNil 承载持续业务虚影 -->
 	<entity anm2path="effects/nil_effect.anm2" baseHP="0" boss="0" champion="0" collisionDamage="0" collisionMass="0" collisionRadius="12" friction="1" id="1000" name="Death Field Proxy" numGridCollisionPoints="0" shadowSize="0" stageHP="0" variant="2451">
+		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0" />
+	</entity>
+	<!-- 卓尔金历三选一虚影：专用 Effect（非 Pickup / 非 MeusNil）；底座+道具自绘，房间持久化由 Item_Tzolkin 存档记录驱动 -->
+	<entity anm2path="effects/nil_effect.anm2" baseHP="0" boss="0" champion="0" collisionDamage="0" collisionMass="0" collisionRadius="16" friction="1" id="1000" name="Tzolkin Option Phantom" numGridCollisionPoints="0" shadowSize="0" stageHP="0" variant="2472">
 		<gibs amount="0" blood="0" bone="0" eye="0" gut="0" large="0" />
 	</entity>
 	<!-- 玩家附属特效前后层代理：仅当有 active 消费者时由 player_visual_render_holder 生成。SubType 1=behind 2=front。 -->

@@ -22,6 +22,7 @@ local item = {
 proxy.append_callbacks(item)
 
 local trinkets = require("Qing_Remaster_scripts.cards.death_field.trinket_effects")
+local dev_env = require("Qing_Remaster_scripts.core.dev_environment")
 trinkets.append_callbacks(item)
 
 -- Continue / 换房重建去重：POST_GAME_STARTED 与 POST_NEW_ROOM 可能同帧各调一次
@@ -68,7 +69,8 @@ local function rebuild_field_players()
 	for i = 0, Game():GetNumPlayers() - 1 do
 		local player = Game():GetPlayer(i)
 		if player then
-			local probe = package.loaded["Qing_Remaster_scripts.debug.portal_restore_rewind_probe"]
+			local env = dev_env
+	local probe = dev_env.get_loaded_probe and dev_env.get_loaded_probe("Qing_Remaster_scripts.debug.portal_restore_rewind_probe")
 			if type(probe) == "table" and type(probe.record_external) == "function" then
 				local idx = state.player_index(player)
 				local field = state.get_field(player)
