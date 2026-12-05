@@ -5,8 +5,8 @@
   "releaseChannel": "alpha",
   "storyScope": "prologue",
   "prerelease": true,
-  "buildMode": "local",
-  "sourceCommit": "60342ae",
+  "buildMode": "actions",
+  "sourceCommit": "d53c363",
   "fileCount": 3929,
-  "generatedAt": "2026-12-05T17:52:54Z"
+  "generatedAt": "2026-12-05T17:56:26Z"
 }
